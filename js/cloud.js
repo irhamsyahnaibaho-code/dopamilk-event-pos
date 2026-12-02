@@ -19,6 +19,8 @@
   let lastError = null;
   let pushTimer = null;
   let channel = null;
+  let rtStatus = "off";
+  let rtRetry = null;
   const subs = new Set();
 
   // ---------- status untuk indikator di layar ----------
@@ -26,7 +28,7 @@
     const pending = Store.pendingCount();
     if (!enabled) return { code: "local", label: "Mode lokal", pending, detail: "Supabase belum diisi di js/config.js — data hanya tersimpan di HP ini." };
     if (!session) return { code: "signedout", label: "Login cloud", pending, detail: "Ketuk untuk login agar data masuk ke Supabase." };
-    if (pending === 0 && !lastError) return { code: "synced", label: "Tersimpan di cloud", pending, detail: session.user && session.user.email };
+    if (pending === 0 && !lastError) return { code: "synced", label: "Tersimpan di cloud", pending, detail: (session.user && session.user.email) + " · " + (rtStatus === "live" ? "live" : "cek otomatis tiap 6 detik") };
     if (lastError || !navigator.onLine) {
       return { code: "offline", label: pending ? "Offline · " + pending + " belum terkirim" : "Offline", pending, detail: lastError ? String(lastError.message || lastError) : "Tidak ada sinyal. Data aman di HP dan terkirim otomatis nanti." };
     }
@@ -89,7 +91,19 @@
   }
 
   // ---------- kirim (push) ----------
-  const strip = (row) => { const r = Object.assign({}, row); delete r._dirty; return r; };
+  // Baris pesanan lama (dibuat sebelum ada kolom pembayaran/potongan) dilengkapi nilai bawaan,
+  // supaya satu paket kiriman tidak gagal karena ada kolom yang kosong.
+  const strip = (row) => {
+    const r = Object.assign({}, row);
+    delete r._dirty;
+    if (r.menu_id !== undefined) {
+      if (!r.payment) r.payment = "cash";
+      if (r.discount_pct == null) r.discount_pct = 0;
+      if (r.discount_amount == null) r.discount_amount = 0;
+      if (r.discount_label === undefined) r.discount_label = null;
+    }
+    return r;
+  };
 
   async function pushKind(kind, table, rows) {
     for (let i = 0; i < rows.length; i += CHUNK) {
@@ -171,20 +185,32 @@
   }
 
   // ---------- realtime (HP kasir lain langsung kelihatan) ----------
-  function startRealtime() {
-    if (!sb || channel) return;
+  async function startRealtime() {
+    if (!sb || channel || !session) return;
+    try { await sb.realtime.setAuth(session.access_token); } catch (e) {}
+    if (channel || !session) return;
     channel = sb
       .channel("dopa-sync")
       .on("postgres_changes", { event: "*", schema: "public", table: "order_items" }, (p) => p.new && p.new.id && Store.mergeRemote("item", p.new))
       .on("postgres_changes", { event: "*", schema: "public", table: "events" }, (p) => p.new && p.new.id && Store.mergeRemote("event", p.new))
       .subscribe((status) => {
-        if (status === "SUBSCRIBED") pull(); // kejar yang terlewat saat koneksi putus
+        if (status === "SUBSCRIBED") { rtStatus = "live"; notify(); pull(); return; } // kejar yang terlewat saat koneksi putus
+        rtStatus = "off";
+        notify();
+        // gagal/terputus -> pasang ulang. Sambil menunggu, pengecekan berkala (polling) tetap jalan.
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          stopRealtime();
+          clearTimeout(rtRetry);
+          rtRetry = setTimeout(() => { if (session) startRealtime(); }, 5000);
+        }
       });
   }
 
   function stopRealtime() {
+    clearTimeout(rtRetry);
     if (sb && channel) { try { sb.removeChannel(channel); } catch (e) {} }
     channel = null;
+    rtStatus = "off";
   }
 
   // ---------- pemicu otomatis ----------
@@ -193,6 +219,11 @@
     window.addEventListener("offline", notify);
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") syncNow(); });
     setInterval(() => { if (session && navigator.onLine && (Store.pendingCount() > 0 || lastError)) syncNow(); }, 20000);
+    // Jaring pengaman "live": kalau realtime telat/putus, ambil perubahan terbaru tiap 6 detik
+    // (hanya saat layar terlihat; query-nya ringan karena hanya yang berubah).
+    setInterval(() => {
+      if (session && navigator.onLine && document.visibilityState === "visible" && !pushing) pull();
+    }, 6000);
     Store.onChange(() => { schedulePush(); notify(); });
   } else {
     Store.onChange(notify);

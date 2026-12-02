@@ -391,3 +391,38 @@ span.pay-chip { display: inline-block; min-height: 0; padding: 2px 10px; opacity
   .pay-btn, .bottombar .btn { min-height: 42px; }
   .pay-sum { font-size: .6rem; }
 }
+
+
+/* =====================================================================
+   POTONGAN / VOUCHER
+   ===================================================================== */
+:root { --promo: #f7a21b; --promo-ink: #5a3a00; }
+
+.promo-wrap { display: flex; gap: 6px; }
+.promo-chip { flex: 1 1 auto; min-width: 0; border: 2px solid var(--line); background: #fff; color: var(--muted); border-radius: 12px; min-height: 42px; padding: 0 8px; font-weight: 800; font-size: .84rem; line-height: 1.1; white-space: nowrap; }
+.promo-chip.active { background: var(--promo); border-color: var(--promo); color: var(--promo-ink); }
+.promo-chip.active::before { content: "\2713  "; }
+.promo-chip.promo-sticky { flex: 0 0 auto; min-width: 0; border-style: dashed; font-weight: 700; }
+.promo-chip.promo-sticky.active { background: #fff3d6; border-style: solid; color: var(--promo-ink); }
+.promo-chip:active { transform: scale(.97); }
+
+/* ringkasan potongan di header & rekap */
+.ps.ps-disc { color: #7a1f1f; }
+.rekap-disc { background: #fff3d6; border: 2px solid var(--promo); border-radius: 14px; padding: 8px 12px; font-size: .9rem; font-weight: 700; color: var(--promo-ink); line-height: 1.45; }
+.rekap-disc b { font-variant-numeric: tabular-nums; }
+.rekap-disc small { display: block; font-weight: 600; opacity: .85; }
+
+/* chip potongan di riwayat */
+.disc-chip { border: 1.5px dashed var(--line); background: #fff; color: var(--muted); border-radius: 999px; padding: 3px 11px; font-size: .76rem; font-weight: 800; min-height: 30px; }
+.disc-chip.on { background: var(--promo); border: 1.5px solid var(--promo); color: var(--promo-ink); }
+span.disc-chip { display: inline-block; min-height: 0; padding: 2px 10px; }
+.nw s { opacity: .55; margin-right: 4px; font-weight: 600; }
+
+@media (min-width: 600px) { .promo-chip { min-height: 46px; font-size: .92rem; } }
+@media (orientation: landscape) and (max-height: 520px) {
+  .bottombar { grid-template-columns: 1fr 1fr 1.25fr; }
+  .promo-chip { min-height: 42px; font-size: .78rem; }
+}
+@media (min-width: 1024px) { .side .promo-chip { min-height: 44px; } }
+
+@media (max-width: 400px) { .promo-wrap { gap: 5px; } .promo-chip { padding: 0 6px; font-size: .78rem; } }

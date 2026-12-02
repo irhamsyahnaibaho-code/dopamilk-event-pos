@@ -25,6 +25,9 @@ create table if not exists public.order_items (
   size        text        not null check (size in ('R', 'L')),
   price       integer     not null check (price >= 0),
   payment     text        not null default 'cash' check (payment in ('cash', 'qris')),
+  discount_pct    integer not null default 0 check (discount_pct between 0 and 100),
+  discount_amount integer not null default 0 check (discount_amount >= 0),
+  discount_label  text,
   created_at  timestamptz not null default now(),
   voided      boolean     not null default false,
   voided_at   timestamptz,
@@ -35,6 +38,12 @@ create table if not exists public.order_items (
 --     menambahkan kolom payment (aman dijalankan berulang; data lama jadi 'cash').
 alter table public.order_items
   add column if not exists payment text not null default 'cash' check (payment in ('cash', 'qris'));
+
+-- 2a-2) Untuk database yang SUDAH dibuat sebelum ada fitur potongan/promo.
+alter table public.order_items
+  add column if not exists discount_pct    integer not null default 0 check (discount_pct between 0 and 100),
+  add column if not exists discount_amount integer not null default 0 check (discount_amount >= 0),
+  add column if not exists discount_label  text;
 
 create index if not exists order_items_event_idx on public.order_items (event_id, created_at);
 create index if not exists events_created_idx    on public.events (created_at desc);

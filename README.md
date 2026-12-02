@@ -6,11 +6,12 @@ Alat catat order untuk tenant Dopamilk di event. Tap menu = 1 cup tercatat lengk
 
 ## Fitur
 
-- Tap kartu menu = +1 Regular. Tombol **+ Large** di tiap kartu = +1 Large (harga +Rp2.000).
+- Tap kartu menu = +1 Regular. Tombol **+ Large** di tiap kartu = +1 Large (Creamy dan Coffee +Rp2.000, Signature +Rp1.000).
 - Tombol **−** di tiap kartu membatalkan pesanan terakhir menu itu. Setiap tap juga muncul notifikasi dengan tombol **Batal** (4,5 detik).
 - **Riwayat**: semua pencatatan lengkap dengan jam:menit:detik, urut terbaru di atas. Tiap baris bisa **Hapus** atau **Pulihkan**. Pesanan yang dihapus tidak benar-benar hilang (hanya ditandai batal), jadi jejaknya tetap ada.
 - Baris yang menu dan ukurannya sama dan masuk dalam 3 detik dari sebelumnya diberi tanda **⚠ mirip dobel**. Itu untuk mengecek tap dobel. Selang waktunya bisa diubah di `js/config.js`.
 - **Pembayaran Cash / QRIS**: pilih metode di bar bawah (di laptop: di panel samping), lalu tiap tap menu dicatat dengan metode yang sedang aktif. Pilihan terakhir diingat di perangkat itu. Salah pilih? Ketuk chip **Cash/QRIS** di baris Riwayat untuk menggantinya. Omset Cash dan QRIS tampil di header, Rekap, dan PDF.
+- **Potongan / voucher**: baris tombol di atas "Riwayat" berisi **Normal**, **Voucher 10%**, **Lainnya** (persen bebas), dan **Sekali/Terus**. Pilih potongan, lalu tap menu: cup itu otomatis dihitung setelah potongan. Bawaannya **Sekali** (potongan hangus setelah 1 tap, jadi tidak lupa dimatikan). Pilih **Terus** kalau semua pembeli di event itu dapat potongan. Salah catat? Ketuk chip promo di baris Riwayat untuk menambah, mengganti, atau menghapus potongan. Total omset yang tampil sudah setelah potongan. Rekap dan PDF menampilkan total potongan, omset sebelum dan sesudah potongan, serta kolom Promo di rincian.
 - Jam real-time dan tanggal di header, plus nama event dan tanggal event.
 - **Rekap & PDF**: total cup, total omset, rekap per metode bayar, rekap per menu, rincian per pencatatan. PDF-nya berisi info event, ringkasan, rekap Cash/QRIS, rekap per menu, dan rincian jam (lengkap dengan kolom Bayar). Baris yang dibatalkan ditandai BATAL dan tidak dihitung.
 - **Tampilan menyesuaikan layar.** HP (portrait dan landscape), tablet, dan laptop punya tata letak sendiri. Di laptop atau tablet landscape besar, panel **Pencatatan terbaru** selalu terlihat di samping menu (lengkap dengan tombol Hapus), jadi tidak perlu buka popup Riwayat. Di HP dan tablet portrait, tombol Riwayat dan Rekap ada di bar bawah.
@@ -52,6 +53,11 @@ Alat catat order untuk tenant Dopamilk di event. Tap menu = 1 cup tercatat lengk
 3. Buat event tes, coba tap beberapa menu, cek di **Table Editor** Supabase bahwa datanya masuk, lalu hapus event tes.
 4. Pastikan jam HP diatur otomatis (Automatic date & time), karena jam pencatatan memakai jam HP.
 
+### Update untuk fitur potongan / voucher
+Buka **SQL Editor > New query**, paste isi `supabase/migrate_discount.sql`, lalu **Run**. Jalankan **sebelum** kode baru dipakai, kalau tidak pengiriman ke cloud akan gagal. Aman dijalankan berulang, dan data lama otomatis tanpa potongan.
+
+Untuk menambah promo lain (misalnya 15%), tambah satu baris di `PROMOS` dalam `js/menu.js`.
+
 ### Update dari versi sebelumnya (fitur Cash/QRIS)
 Kalau database Supabase sudah dibuat sebelum fitur pembayaran ada, buka **SQL Editor > New query**, paste isi `supabase/migrate_payment.sql`, lalu **Run**. Aman dijalankan berulang, dan data lama otomatis tercatat sebagai Cash. Setelah itu push kode terbaru ke GitHub.
 
@@ -66,7 +72,7 @@ Kalau layar tiba-tiba ter-refresh atau aplikasi tertutup, aplikasi langsung kemb
 
 ## Ubah menu atau harga
 
-Semua ada di `js/menu.js` (nama, harga Regular, selisih Large). Untuk harga promo event, ubah angkanya sebelum event, lalu push ulang ke GitHub. Harga tiap pesanan disimpan saat di-tap, jadi laporan lama tidak berubah kalau harga diganti nanti.
+Semua ada di `js/menu.js` (nama, harga Regular, selisih Large per menu). Untuk harga promo event, ubah angkanya sebelum event, lalu push ulang ke GitHub. Harga tiap pesanan disimpan saat di-tap, jadi laporan lama tidak berubah kalau harga diganti nanti.
 
 ## Catatan
 

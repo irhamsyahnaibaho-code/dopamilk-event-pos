@@ -86,6 +86,7 @@
           <button type="button" class="pay-btn" data-pay="cash">Cash</button>
           <button type="button" class="pay-btn" data-pay="qris">QRIS</button>
         </div>
+        <div class="promo-wrap" data-promo-root role="group" aria-label="Potongan untuk tap berikutnya"></div>
       </div>
       <label class="check"><input type="checkbox" id="chkSideVoided"> <span>Tampilkan yang dibatalkan</span></label>
       <ul id="sideList" class="hist-list"></ul>
@@ -101,6 +102,7 @@
       <button type="button" class="pay-btn" data-pay="cash">Cash</button>
       <button type="button" class="pay-btn" data-pay="qris">QRIS</button>
     </div>
+    <div class="promo-wrap" data-promo-root role="group" aria-label="Potongan untuk tap berikutnya"></div>
     <div class="bb-row">
       <button id="btnHistory" class="btn btn-ghost" type="button">Riwayat <span id="histBadge" class="badge">0</span></button>
       <button id="btnRekap" class="btn btn-primary" type="button">Rekap &amp; PDF</button>
@@ -139,6 +141,7 @@
         <div class="rk-rev"><span>Total omset</span><b id="rkRev">Rp 0</b></div>
       </div>
       <div id="rkPay" class="rekap-pay"></div>
+      <div id="rkDisc" class="rekap-disc hidden"></div>
       <div id="rkMeta" class="muted center"></div>
       <div class="table-wrap">
         <table class="rekap-table">

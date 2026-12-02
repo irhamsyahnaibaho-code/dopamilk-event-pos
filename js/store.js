@@ -95,9 +95,25 @@
   // metode pembayaran: "cash" | "qris" (data lama tanpa kolom ini dianggap cash)
   const payOf = (it) => (it && it.payment === "qris" ? "qris" : "cash");
 
-  // menu: objek dari DOPA_MENU.items ; size: "R" | "L" ; payment: "cash" | "qris"
-  function addItem(eventId, menu, size, payment) {
-    const extra = size === "L" ? window.DOPA_MENU.LARGE_EXTRA : 0;
+  // potongan/promo per cup. price = harga yang DIBAYAR (sudah dipotong);
+  // harga normal = price + discount_amount.
+  const discOf = (it) => ({
+    pct: (it && Number(it.discount_pct)) || 0,
+    amount: (it && Number(it.discount_amount)) || 0,
+    label: (it && it.discount_label) || "",
+  });
+  const clampPct = (p) => Math.min(100, Math.max(0, Math.round(Number(p) || 0)));
+  function applyDiscount(gross, promo) {
+    const pct = promo ? clampPct(promo.percent) : 0;
+    const amount = pct ? Math.round((gross * pct) / 100) : 0;
+    return { pct, amount, price: gross - amount, label: pct ? (promo.label || "Diskon " + pct + "%") : null };
+  }
+
+  // menu: objek dari DOPA_MENU.items ; size: "R" | "L" ; payment: "cash" | "qris" ;
+  // promo: { label, percent } atau kosong
+  function addItem(eventId, menu, size, payment, promo) {
+    const gross = size === "L" ? window.DOPA_MENU.largePrice(menu) : menu.price;
+    const d = applyDiscount(gross, promo);
     const now = U.nowISO();
     const it = {
       id: U.uid(),
@@ -105,8 +121,11 @@
       menu_id: menu.id,
       menu_name: menu.name,
       size: size === "L" ? "L" : "R",
-      price: menu.price + extra,
+      price: d.price,
       payment: payment === "qris" ? "qris" : "cash",
+      discount_pct: d.pct,
+      discount_amount: d.amount,
+      discount_label: d.label,
       created_at: now,
       voided: false,
       voided_at: null,
@@ -141,6 +160,24 @@
     return it;
   }
 
+  // ganti/hapus potongan sebuah baris (dari Riwayat). promo kosong = tanpa potongan
+  function setDiscount(id, promo) {
+    const it = items.find((i) => i.id === id);
+    if (!it) return null;
+    const cur = discOf(it);
+    const gross = it.price + cur.amount;
+    const d = applyDiscount(gross, promo);
+    if (d.pct === cur.pct && d.amount === cur.amount && (d.label || "") === cur.label) return it;
+    it.price = d.price;
+    it.discount_pct = d.pct;
+    it.discount_amount = d.amount;
+    it.discount_label = d.label;
+    it.updated_at = U.nowISO();
+    it._dirty = true;
+    commit("item");
+    return it;
+  }
+
   const togglePayment = (id) => {
     const it = items.find((i) => i.id === id);
     return it ? setPayment(id, payOf(it) === "cash" ? "qris" : "cash") : null;
@@ -161,12 +198,23 @@
     const all = itemsOf(eventId);
     const byMenu = {};
     const byPay = { cash: { cups: 0, revenue: 0 }, qris: { cups: 0, revenue: 0 } };
+    const disc = { cups: 0, amount: 0 };
+    const byDisc = {};
     let cups = 0, revenue = 0, regular = 0, large = 0, voidedCount = 0;
     let first = null, last = null;
     all.forEach((i) => {
       if (i.voided) { voidedCount++; return; }
       cups++;
       revenue += i.price;
+      const dd = discOf(i);
+      if (dd.amount > 0 || dd.pct > 0) {
+        disc.cups++;
+        disc.amount += dd.amount;
+        const lb = dd.label || "Diskon " + dd.pct + "%";
+        const g = byDisc[lb] || (byDisc[lb] = { label: lb, cups: 0, amount: 0 });
+        g.cups++;
+        g.amount += dd.amount;
+      }
       const pk = payOf(i);
       byPay[pk].cups++;
       byPay[pk].revenue += i.price;
@@ -178,7 +226,7 @@
       m.cups++;
       m.revenue += i.price;
     });
-    return { cups, revenue, regular, large, voidedCount, first, last, byMenu, byPay, total: all.length };
+    return { cups, revenue, gross: revenue + disc.amount, disc, byDisc, regular, large, voidedCount, first, last, byMenu, byPay, total: all.length };
   }
 
   // ---------- Dipakai cloud.js ----------
@@ -194,6 +242,11 @@
       if (r[k]) r[k] = new Date(r[k]).toISOString();
     });
     if (r.event_date) r.event_date = String(r.event_date).slice(0, 10);
+    if (r.menu_id !== undefined) { // baris pesanan: isi nilai bawaan untuk data lama
+      if (r.discount_pct == null) r.discount_pct = 0;
+      if (r.discount_amount == null) r.discount_amount = 0;
+      if (r.discount_label === undefined) r.discount_label = null;
+    }
     r._dirty = false;
     return r;
   }
@@ -247,7 +300,7 @@
   window.DopaStore = {
     onChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     listEvents, getEvent, createEvent, updateEvent, deleteEvent,
-    itemsOf, addItem, voidItem, restoreItem, voidLastOf, stats, payOf, setPayment, togglePayment,
+    itemsOf, addItem, voidItem, restoreItem, voidLastOf, stats, payOf, discOf, setPayment, togglePayment, setDiscount,
     unsynced, pendingCount, mergeRemote, mergeRemoteMany, applyPushResult,
     getActiveId, setActiveId,
     saveFailed: () => saveFailed,

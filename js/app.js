@@ -14,7 +14,7 @@
   const el = {
     header: $("header"), btnBack: $("btnBack"), tbTitle: $("tbTitle"), tbSub: $("tbSub"), syncPill: $("syncPill"),
     clockTime: $("clockTime"), clockDate: $("clockDate"),
-    totals: $("totals"), totCups: $("totCups"), totRev: $("totRev"), paySum: $("paySum"), rkPay: $("rkPay"),
+    totals: $("totals"), totCups: $("totCups"), totRev: $("totRev"), paySum: $("paySum"), rkPay: $("rkPay"), rkDisc: $("rkDisc"),
     viewEvents: $("viewEvents"), viewOrder: $("viewOrder"),
     inpName: $("inpEventName"), inpDate: $("inpEventDate"), btnCreate: $("btnCreate"),
     eventList: $("eventList"), eventEmpty: $("eventEmpty"), accountBox: $("accountBox"),
@@ -74,6 +74,47 @@
     vibrate(12);
   });
   renderPayToggle();
+
+  // ---------------------------------------------------------------
+  // Potongan / voucher untuk tap BERIKUTNYA. Bawaan: sekali pakai (otomatis kembali ke
+  // "Normal" setelah satu tap) supaya tidak lupa dimatikan. Tombol "Sekali/Terus" mengubahnya
+  // untuk acara yang semua pembelinya dapat potongan. Tidak disimpan: buka ulang = Normal.
+  // ---------------------------------------------------------------
+  const PROMOS = (MENU.PROMOS || []).filter((p) => p && p.percent > 0);
+  let promo = null;          // { id, label, percent } | null
+  let promoSticky = false;
+
+  function renderPromo() {
+    const chips = [];
+    chips.push('<button type="button" class="promo-chip' + (!promo ? " active" : "") + '" data-promo="none">Normal</button>');
+    PROMOS.forEach((p) => {
+      chips.push('<button type="button" class="promo-chip' + (promo && promo.id === p.id ? " active" : "") + '" data-promo="' + U.esc(p.id) + '">' + U.esc(p.label) + "</button>");
+    });
+    const custom = promo && promo.id === "custom";
+    chips.push('<button type="button" class="promo-chip' + (custom ? " active" : "") + '" data-promo="custom">' + (custom ? U.esc(promo.label) : "Lainnya") + "</button>");
+    chips.push('<button type="button" class="promo-chip promo-sticky' + (promoSticky ? " active" : "") + '" data-promo="sticky" aria-pressed="' + promoSticky + '" title="Sekali: potongan hangus setelah 1 tap. Terus: tetap aktif sampai diganti.">' + (promoSticky ? "Terus" : "Sekali") + "</button>");
+    document.querySelectorAll("[data-promo-root]").forEach((r) => { r.innerHTML = chips.join(""); });
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-promo]");
+    if (!b) return;
+    const k = b.dataset.promo;
+    if (k === "sticky") promoSticky = !promoSticky;
+    else if (k === "none") promo = null;
+    else if (k === "custom") {
+      const v = window.prompt("Potongan berapa persen? (1-100)", "10");
+      const n = Math.round(Number(String(v || "").replace(",", ".").replace("%", "")));
+      if (v === null) return;
+      if (!(n >= 1 && n <= 100)) { showToast({ msg: "Isi angka 1 sampai 100.", isErr: true, ms: 3000 }); return; }
+      promo = { id: "custom", label: "Diskon " + n + "%", percent: n };
+    } else {
+      const p = PROMOS.find((x) => x.id === k);
+      promo = p && !(promo && promo.id === p.id) ? { id: p.id, label: p.label, percent: p.percent } : null; // ketuk lagi = matikan
+    }
+    renderPromo();
+    vibrate(12);
+  });
+  renderPromo();
 
   // ---------------------------------------------------------------
   // Jam real-time
@@ -273,7 +314,6 @@
   // Layar order
   // ---------------------------------------------------------------
   function buildMenu() {
-    const extra = MENU.LARGE_EXTRA;
     let html = "";
     MENU.groups.forEach((g) => {
       const items = MENU.items.filter((i) => i.group === g.id);
@@ -292,7 +332,7 @@
           "</button>" +
           '<div class="tile-actions">' +
           '<button type="button" class="btn-minus" data-act="minus" aria-label="Kurangi ' + U.esc(i.name) + '">&minus;</button>' +
-          '<button type="button" class="btn-large" data-act="add" data-size="L" aria-label="Tambah ' + U.esc(i.name) + ' Large">+ Large <small>' + U.rupiah(i.price + extra) + "</small></button>" +
+          '<button type="button" class="btn-large" data-act="add" data-size="L" aria-label="Tambah ' + U.esc(i.name) + ' Large">+ Large <small>' + U.rupiah(MENU.largePrice(i)) + "</small></button>" +
           "</div></div>";
       });
       html += "</div>";
@@ -343,7 +383,8 @@
     lastRev = s.revenue;
     el.paySum.innerHTML =
       '<span class="ps">Cash ' + U.rupiah(s.byPay.cash.revenue) + '</span>' +
-      '<span class="ps">QRIS ' + U.rupiah(s.byPay.qris.revenue) + '</span>';
+      '<span class="ps">QRIS ' + U.rupiah(s.byPay.qris.revenue) + '</span>' +
+      (s.disc.cups ? '<span class="ps ps-disc">Potongan -' + U.rupiah(s.disc.amount) + " (" + s.disc.cups + " cup)</span>" : "");
 
     // angka di tiap tile
     el.menuGrid.querySelectorAll(".tile").forEach((tile) => {
@@ -385,12 +426,14 @@
 
     if (btn.dataset.act === "add") {
       const size = btn.dataset.size === "L" ? "L" : "R";
-      const it = Store.addItem(currentId, menu, size, payMode);
+      const used = promo;
+      const it = Store.addItem(currentId, menu, size, payMode, used);
       flashTile(tile);
       vibrate(18);
+      if (used && !promoSticky) { promo = null; renderPromo(); }
       showToast({
-        msg: "+1 " + menu.name + (size === "L" ? " (Large)" : "") + " · " + PAY_LABEL[payMode],
-        sub: U.fmtTime(it.created_at) + " · " + U.rupiah(it.price),
+        msg: "+1 " + menu.name + (size === "L" ? " (Large)" : "") + " · " + PAY_LABEL[payMode] + (used ? " · " + used.label : ""),
+        sub: U.fmtTime(it.created_at) + " · " + U.rupiah(it.price) + (used ? " (potong " + U.rupiah(Store.discOf(it).amount) + ")" : ""),
         undo: { label: "Batal", fn: () => { Store.voidItem(it.id); vibrate(30); } },
       });
       if (Store.saveFailed()) showToast({ msg: "Penyimpanan HP penuh! Segera unduh PDF / sambungkan cloud.", isErr: true, ms: 8000 });
@@ -452,12 +495,18 @@
         const chip = closed || it.voided
           ? '<span class="pay-chip ' + pk + '">' + PAY_LABEL[pk] + "</span>"
           : '<button type="button" class="pay-chip ' + pk + '" data-h="pay" data-id="' + it.id + '" aria-label="Ganti metode pembayaran">' + PAY_LABEL[pk] + "</button>";
+        const dd = Store.discOf(it);
+        const hasD = dd.pct > 0 || dd.amount > 0;
+        const dlabel = hasD ? (dd.label || "Diskon " + dd.pct + "%") : "Tanpa promo";
+        const dchip = closed || it.voided
+          ? (hasD ? '<span class="disc-chip on">' + U.esc(dlabel) + "</span>" : "")
+          : '<button type="button" class="disc-chip' + (hasD ? " on" : "") + '" data-h="disc" data-id="' + it.id + '" aria-label="Ganti potongan">' + U.esc(dlabel) + "</button>";
         return (
           '<li class="h-row' + (it.voided ? " voided" : "") + (dup ? " dup" : "") + '">' +
           '<div><span class="h-no">#' + no + '</span><span class="h-time">' + U.fmtTime(it.created_at) + "</span></div>" +
-          '<div class="h-info"><b>' + U.esc(it.menu_name) + "</b><small>" + (it.size === "L" ? "Large" : "Regular") + ' · <span class="nw">' + U.rupiah(it.price) + "</span>" +
+          '<div class="h-info"><b>' + U.esc(it.menu_name) + "</b><small>" + (it.size === "L" ? "Large" : "Regular") + ' · <span class="nw">' + (hasD ? "<s>" + U.rupiah(it.price + dd.amount) + "</s>" : "") + U.rupiah(it.price) + "</span>" +
           (it.voided ? " · batal " + (it.voided_at ? U.fmtTime(it.voided_at) : "") : "") + "</small>" +
-          '<div class="h-tags">' + chip + (dup ? '<span class="h-warn">⚠ mirip dobel</span>' : "") + "</div></div>" +
+          '<div class="h-tags">' + chip + dchip + (dup ? '<span class="h-warn">⚠ mirip dobel</span>' : "") + "</div></div>" +
           act + "</li>"
         );
       })
@@ -483,6 +532,17 @@
     if (!b) return;
     if (b.dataset.h === "void") Store.voidItem(b.dataset.id);
     else if (b.dataset.h === "pay") Store.togglePayment(b.dataset.id);
+    else if (b.dataset.h === "disc") {
+      // putar: Tanpa promo -> promo 1 -> promo 2 ... -> Tanpa promo (potongan kustom -> Tanpa promo)
+      const it = Store.itemsOf(currentId).find((x) => x.id === b.dataset.id);
+      const d = Store.discOf(it);
+      const label = d.label || (d.pct ? "Diskon " + d.pct + "%" : "");
+      const idx = PROMOS.findIndex((p) => p.label === label && p.percent === d.pct);
+      let next = null;
+      if (!d.pct) next = PROMOS[0] || null;
+      else if (idx >= 0 && idx + 1 < PROMOS.length) next = PROMOS[idx + 1];
+      Store.setDiscount(b.dataset.id, next);
+    }
     else Store.restoreItem(b.dataset.id);
   }
 
@@ -507,6 +567,15 @@
     el.rkPay.innerHTML = ["cash", "qris"].map((k) =>
       '<div class="rk-pay ' + k + '"><span>' + PAY_LABEL[k].toUpperCase() + "</span><b>" + U.rupiah(s.byPay[k].revenue) + "</b><small>" + s.byPay[k].cups + " cup</small></div>"
     ).join("");
+    if (s.disc.cups) {
+      el.rkDisc.classList.remove("hidden");
+      el.rkDisc.innerHTML = "Potongan: <b>-" + U.rupiah(s.disc.amount) + "</b> (" + s.disc.cups + " cup)" +
+        "<small>" + Object.values(s.byDisc).map((g) => U.esc(g.label) + ": " + g.cups + " cup, -" + U.rupiah(g.amount)).join(" · ") + "</small>" +
+        "<small>Omset sebelum potongan " + U.rupiah(s.gross) + " &rarr; setelah potongan " + U.rupiah(s.revenue) + "</small>";
+    } else {
+      el.rkDisc.classList.add("hidden");
+      el.rkDisc.innerHTML = "";
+    }
     el.rkMeta.textContent = s.first
       ? "Order pertama " + U.fmtTime(s.first) + " · terakhir " + U.fmtTime(s.last) + " · Regular " + s.regular + " / Large " + s.large
       : "Belum ada pesanan.";
