@@ -107,3 +107,10 @@ begin
     alter publication supabase_realtime add table public.events;
   end if;
 end $$;
+
+-- =====================================================================
+-- 5) Sistem terintegrasi (multi-lokasi, stok, belanja, keuangan, admin)
+--    Isinya sama dengan supabase/migrate_integrasi.sql. Jalankan file itu
+--    setelah file ini (atau langsung, kalau database sudah ada).
+-- =====================================================================
+

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#1e4da1">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Event Dopa">
-  <title>Automasi Pencatatan Event Dopa</title>
+  <title>Automasi Pencatatan Dopa</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="img/icon-192.png">
   <link rel="apple-touch-icon" href="img/icon-192.png">
@@ -20,9 +20,9 @@
     <div class="topbar">
       <button id="btnBack" class="icon-btn hidden" aria-label="Kembali ke daftar event">&#8592;</button>
       <div class="tb-main">
-        <div id="tbTitle" class="tb-title wrap">Automasi Pencatatan Event Dopa</div>
+        <div id="tbTitle" class="tb-title wrap">Automasi Pencatatan Dopa</div>
         <div class="tb-sub">
-          <span id="tbSub">Pencatatan order tenant Dopamilk</span>
+          <span id="tbSub">Event tenant · Mitra · Outlet</span>
           <button id="syncPill" class="pill pill-local" type="button">Mode lokal</button>
         </div>
       </div>
@@ -41,23 +41,50 @@
   <section id="viewEvents" class="view view-events">
     <div class="col-new">
       <div class="card">
-        <h2>Mulai event baru</h2>
-        <label class="field">
-          <span>Nama event / tenant</span>
+        <h2>Mulai sesi baru</h2>
+        <div class="field">
+          <span>Jenis</span>
+          <div id="kindSeg" class="seg" role="group" aria-label="Jenis sesi">
+            <button type="button" class="seg-btn" data-kind="event">Event</button>
+            <button type="button" class="seg-btn" data-kind="mitra">Mitra</button>
+            <button type="button" class="seg-btn" data-kind="outlet">Outlet</button>
+          </div>
+        </div>
+        <label class="field hidden" id="fldLocation">
+          <span>Lokasi</span>
+          <select id="selLocation"></select>
+        </label>
+        <label class="field" id="fldName">
+          <span id="lblName">Nama event / tenant</span>
           <input id="inpEventName" type="text" autocomplete="off" placeholder="mis. UII Fest 2026 - Tenant Dopamilk" maxlength="80">
         </label>
-        <label class="field">
-          <span>Tanggal event</span>
-          <input id="inpEventDate" type="date">
-        </label>
+        <div class="field-row">
+          <label class="field">
+            <span>Tanggal</span>
+            <input id="inpEventDate" type="date">
+          </label>
+          <label class="field">
+            <span>Daftar harga</span>
+            <select id="selTier"></select>
+          </label>
+        </div>
         <button id="btnCreate" class="btn btn-primary btn-big" type="button">Mulai catat order</button>
       </div>
     </div>
 
     <div class="col-list">
-      <h3 class="section-title">Event sebelumnya</h3>
+      <div class="list-head">
+        <h3 class="section-title">Sesi sebelumnya</h3>
+        <a id="btnAdmin" class="btn btn-ghost btn-small hidden" href="admin.html">Admin: stok &amp; keuangan &rarr;</a>
+      </div>
+      <div id="kindFilter" class="filter-chips" role="group" aria-label="Saring jenis sesi">
+        <button type="button" class="fchip active" data-filter="all">Semua</button>
+        <button type="button" class="fchip" data-filter="event">Event</button>
+        <button type="button" class="fchip" data-filter="mitra">Mitra</button>
+        <button type="button" class="fchip" data-filter="outlet">Outlet</button>
+      </div>
       <ul id="eventList" class="event-list"></ul>
-      <p id="eventEmpty" class="muted center hidden">Belum ada event. Buat yang pertama di atas.</p>
+      <p id="eventEmpty" class="muted center hidden">Belum ada sesi. Buat yang pertama di atas.</p>
     </div>
 
     <div id="accountBox" class="account hidden"></div>
@@ -67,7 +94,7 @@
   <section id="viewOrder" class="view view-order hidden">
     <div class="order-main">
       <div id="closedBanner" class="banner hidden">
-        <span>Event ini sudah ditutup (hanya bisa dilihat).</span>
+        <span>Sesi ini sudah ditutup (hanya bisa dilihat).</span>
         <button id="btnReopen" class="btn btn-small" type="button">Buka kembali</button>
       </div>
       <div id="menuGrid"></div>
@@ -152,7 +179,7 @@
       </div>
       <div class="sheet-actions">
         <button id="btnPdf" class="btn btn-primary btn-big" type="button">Unduh PDF</button>
-        <button id="btnClose" class="btn btn-ghost" type="button">Akhiri event</button>
+        <button id="btnClose" class="btn btn-ghost" type="button">Akhiri sesi</button>
       </div>
     </div>
   </div>
@@ -179,7 +206,7 @@
   <script src="js/vendor/jspdf.plugin.autotable.min.js"></script>
   <script src="js/vendor/supabase.js"></script>
   <script src="js/config.js"></script>
-  <script src="js/menu.js"></script>
+  <script src="js/master.js"></script>
   <script src="js/util.js"></script>
   <script src="js/store.js"></script>
   <script src="js/cloud.js"></script>

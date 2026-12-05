@@ -1,6 +1,32 @@
-# Automasi Pencatatan Event Dopa
+# Automasi Pencatatan Dopa
 
-Alat catat order untuk tenant Dopamilk di event. Tap menu = 1 cup tercatat lengkap dengan jam:menit:detik. Selesai event, total cup dan omset langsung kelihatan dan bisa diunduh jadi PDF.
+Sistem pencatatan Dopamilk yang terintegrasi: kasir (POS) untuk **event tenant, mitra (SMPIT Salman Al-Farisi), dan outlet (Outlet Pertama)**, plus halaman **Admin** untuk stok gudang, belanja harian, HPP, BEP, bagi hasil investor, dan pool manajer. Logika hitungnya mengikuti file Excel "DOPAMILK - Master HPP, BEP & Skema Investor".
+
+## Alur sistem
+
+1. **Kasir (index.html)**: buat sesi baru, pilih jenis **Event / Mitra / Outlet**. Menu dan harga mengikuti lokasi: event pakai harga event (Signature 12k/13k), outlet pakai harga outlet dari Excel (Signature 10k/12k, Original, 1 Liter), Salman pakai menu Signature 14oz Rp7.000.
+2. **Potong stok otomatis**: setiap cup yang dicatat memotong stok gudang pusat sesuai takaran resep (susu, SKM, powder, cup, sealer, sedotan, es, plastik, dll). Cup yang dibatalkan tidak memotong stok.
+3. **Admin > Belanja**: catat setiap belanja (jumlah + total harga). Stok bertambah, dan HPP bulan itu memakai rata-rata harga beli + buffer susut per bahan.
+4. **Admin > Stok**: saldo stok real-time, kapasitas "bisa buat berapa cup", status **BELI** saat stok di bawah batas (reorder point), simulasi target produksi + biaya belanja kekurangannya, dan **Hitung stok fisik** untuk stok awal/opname.
+5. **Admin > Ringkasan**: omzet, HPP, margin, bagi hasil investor 8% (dari omzet cup asli), pool manajer 15% (dari total omzet), laba operasional, laba bersih setelah biaya tetap, BEP operasional/all-in/target investor, dan progres balik modal investor. Bisa diunduh jadi **PDF laporan keuangan bulanan**.
+6. **Admin > HPP**: HPP 41 varian dan margin di tiap daftar harga. **Admin > Pengaturan**: modal investor, persentase, biaya tetap, lead time belanja, dll.
+7. **Admin > Pengaturan > Backup data**: unduh semua data (.json) atau daftar penjualan untuk Excel (.csv). Simpan ke Google Drive seminggu sekali, karena paket gratis Supabase tidak punya backup otomatis.
+
+**Peran akun**
+- **Semua akun tim**: kasir, plus **Stok** (lihat & hitung stok fisik) dan **Belanja** (catat & hapus belanja), lewat tombol "Stok & belanja".
+- **Admin / owner** (terdaftar di tabel `admins`): semua di atas + **Ringkasan keuangan, HPP, laba, data investor, pool manajer, Pengaturan**.
+- Menambah admin: jalankan bagian bawah `supabase/migrate_akses_tim.sql` dengan email akun tersebut.
+
+## Mengubah data master (`js/master.js`)
+- **Harga jual per lokasi**: bagian `PRICES` (`event`, `outlet`, `salman`).
+- **Lokasi tetap** yang muncul di pilihan Mitra/Outlet: bagian `LOCATIONS`. Lokasi baru juga bisa diketik lewat "Lokasi lain…".
+- **Resep / takaran**: bagian `RECIPES`. Kopi Aren (Palm Sugar) Large belum ada takarannya di Excel, jadi sementara pakai takaran Reguler dengan cup 18oz.
+- **Tombol voucher**: bagian `PROMOS`.
+- Harga beli bahan **jangan** diubah di file ini, catat lewat Admin > Belanja.
+
+## Fitur kasir
+
+Alat catat order Dopamilk. Tap menu = 1 cup tercatat lengkap dengan jam:menit:detik. Selesai event, total cup dan omset langsung kelihatan dan bisa diunduh jadi PDF.
 
 **Cara kerjanya:** aplikasi ini web statis (HTML/JS biasa, tanpa build). Kode ada di GitHub dan tampil lewat GitHub Pages. Datanya disimpan di HP dulu (instan, aman walau sinyal jelek), lalu otomatis dikirim ke Supabase kalau ada sinyal.
 
@@ -53,10 +79,20 @@ Alat catat order untuk tenant Dopamilk di event. Tap menu = 1 cup tercatat lengk
 3. Buat event tes, coba tap beberapa menu, cek di **Table Editor** Supabase bahwa datanya masuk, lalu hapus event tes.
 4. Pastikan jam HP diatur otomatis (Automatic date & time), karena jam pencatatan memakai jam HP.
 
+### Update ke sistem terintegrasi (multi-lokasi, stok, keuangan)
+1. Buka **SQL Editor > New query**, paste isi `supabase/migrate_integrasi.sql`.
+2. Di bagian paling bawah file itu, ganti `EMAIL_ADMIN@gmail.com` dengan email login akun owner (tambahkan email manajer kalau perlu, dipisah koma: `lower('a@gmail.com'), lower('b@gmail.com')`).
+3. Klik **Run**. Hasil di bawah harus menampilkan email admin. Kalau kosong, emailnya belum cocok dengan yang ada di Authentication > Users.
+4. Push kode terbaru ke GitHub, buka aplikasi dua kali.
+5. Login dengan akun admin, buka tombol **Admin: stok & keuangan**, lalu **Stok > Hitung stok fisik** untuk mengisi stok awal gudang.
+6. Jalankan juga `supabase/migrate_akses_tim.sql` supaya akun tim bisa membuka Stok & Belanja (keuangan tetap khusus admin).
+
+Jalankan SQL ini **sebelum** kode baru dipakai. Kalau belum, pencatatan baru tidak bisa terkirim ke cloud (tetap aman tersimpan di HP).
+
 ### Update untuk fitur potongan / voucher
 Buka **SQL Editor > New query**, paste isi `supabase/migrate_discount.sql`, lalu **Run**. Jalankan **sebelum** kode baru dipakai, kalau tidak pengiriman ke cloud akan gagal. Aman dijalankan berulang, dan data lama otomatis tanpa potongan.
 
-Untuk menambah promo lain (misalnya 15%), tambah satu baris di `PROMOS` dalam `js/menu.js`.
+Untuk menambah promo lain (misalnya 15%), tambah satu baris di `PROMOS` dalam `js/master.js`.
 
 ### Update dari versi sebelumnya (fitur Cash/QRIS)
 Kalau database Supabase sudah dibuat sebelum fitur pembayaran ada, buka **SQL Editor > New query**, paste isi `supabase/migrate_payment.sql`, lalu **Run**. Aman dijalankan berulang, dan data lama otomatis tercatat sebagai Cash. Setelah itu push kode terbaru ke GitHub.
@@ -72,7 +108,7 @@ Kalau layar tiba-tiba ter-refresh atau aplikasi tertutup, aplikasi langsung kemb
 
 ## Ubah menu atau harga
 
-Semua ada di `js/menu.js` (nama, harga Regular, selisih Large per menu). Untuk harga promo event, ubah angkanya sebelum event, lalu push ulang ke GitHub. Harga tiap pesanan disimpan saat di-tap, jadi laporan lama tidak berubah kalau harga diganti nanti.
+Semua ada di `js/master.js` bagian `PRICES` (harga per jenis lokasi: event, outlet, salman). Untuk harga promo event, ubah angkanya sebelum event, lalu push ulang ke GitHub. Harga tiap pesanan disimpan saat di-tap, jadi laporan lama tidak berubah kalau harga diganti nanti.
 
 ## Catatan
 

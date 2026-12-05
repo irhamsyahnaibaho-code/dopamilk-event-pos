@@ -9,6 +9,8 @@
 (function () {
   const U = window.DopaUtil;
   const K = { events: "dopa.events.v1", items: "dopa.items.v1", active: "dopa.active.v1" };
+  // Data admin (belanja, hitung stok, pengaturan) - disimpan & disinkron dengan cara yang sama
+  const EXTRA = { purchase: "dopa.purchases.v1", adjust: "dopa.adjust.v1", setting: "dopa.settings.v1" };
 
   function load(key) {
     try {
@@ -21,6 +23,9 @@
 
   let events = load(K.events);
   let items = load(K.items);
+  const extra = {};
+  Object.keys(EXTRA).forEach((k) => { extra[k] = load(EXTRA[k]); });
+  const arrOf = (kind) => (kind === "event" ? events : kind === "item" ? items : extra[kind]);
   const listeners = new Set();
   let saveFailed = false;
 
@@ -28,6 +33,7 @@
     try {
       localStorage.setItem(K.events, JSON.stringify(events));
       localStorage.setItem(K.items, JSON.stringify(items));
+      Object.keys(EXTRA).forEach((k) => localStorage.setItem(EXTRA[k], JSON.stringify(extra[k])));
       saveFailed = false;
     } catch (e) {
       saveFailed = true; // penyimpanan penuh / diblokir; data tetap ada di memori
@@ -58,12 +64,16 @@
     return events.find((e) => e.id === id) || null;
   }
 
-  function createEvent({ name, event_date }) {
+  // kind: event | mitra | outlet ; location: nama lokasi ; tier: daftar harga (lihat master.js)
+  function createEvent({ name, event_date, kind, location, tier }) {
     const now = U.nowISO();
     const ev = {
       id: U.uid(),
-      name: String(name || "").trim() || "Event tanpa nama",
+      name: String(name || "").trim() || "Sesi tanpa nama",
       event_date: event_date || U.todayYMD(),
+      kind: kind || "event",
+      location: location || null,
+      tier: tier || "event",
       status: "active",
       deleted: false,
       created_at: now,
@@ -109,10 +119,10 @@
     return { pct, amount, price: gross - amount, label: pct ? (promo.label || "Diskon " + pct + "%") : null };
   }
 
-  // menu: objek dari DOPA_MENU.items ; size: "R" | "L" ; payment: "cash" | "qris" ;
-  // promo: { label, percent } atau kosong
+  // menu: item dari DOPA_MASTER.menuFor(tier) (sudah berisi price & large) ;
+  // size: "R" | "L" ; payment: "cash" | "qris" ; promo: { label, percent } atau kosong
   function addItem(eventId, menu, size, payment, promo) {
-    const gross = size === "L" ? window.DOPA_MENU.largePrice(menu) : menu.price;
+    const gross = size === "L" && menu.large != null ? menu.large : menu.price;
     const d = applyDiscount(gross, promo);
     const now = U.nowISO();
     const it = {
@@ -230,11 +240,14 @@
   }
 
   // ---------- Dipakai cloud.js ----------
+  const KINDS_ALL = ["event", "item"].concat(Object.keys(EXTRA));
   function unsynced() {
-    return { events: events.filter((e) => e._dirty), items: items.filter((i) => i._dirty) };
+    const out = { events: events.filter((e) => e._dirty), items: items.filter((i) => i._dirty) };
+    Object.keys(EXTRA).forEach((k) => { out[k] = extra[k].filter((r) => r._dirty); });
+    return out;
   }
 
-  const pendingCount = () => events.filter((e) => e._dirty).length + items.filter((i) => i._dirty).length;
+  const pendingCount = () => KINDS_ALL.reduce((n, k) => n + arrOf(k).filter((r) => r._dirty).length, 0);
 
   function normalizeRow(row) {
     const r = Object.assign({}, row);
@@ -242,6 +255,12 @@
       if (r[k]) r[k] = new Date(r[k]).toISOString();
     });
     if (r.event_date) r.event_date = String(r.event_date).slice(0, 10);
+    if (r.buy_date) r.buy_date = String(r.buy_date).slice(0, 10);
+    if (r.name !== undefined && r.event_date !== undefined) { // baris sesi lama
+      if (!r.kind) r.kind = "event";
+      if (!r.tier) r.tier = "event";
+    }
+    ["qty", "total"].forEach((k) => { if (r[k] != null) r[k] = Number(r[k]); });
     if (r.menu_id !== undefined) { // baris pesanan: isi nilai bawaan untuk data lama
       if (r.discount_pct == null) r.discount_pct = 0;
       if (r.discount_amount == null) r.discount_amount = 0;
@@ -254,7 +273,8 @@
   // Gabungkan baris dari cloud. Aturan: perubahan lokal yang belum terkirim SELALU menang;
   // selain itu, ambil yang updated_at-nya lebih baru.
   function mergeRemote(kind, row, silent) {
-    const arr = kind === "event" ? events : items;
+    const arr = arrOf(kind);
+    if (!arr) return false;
     const r = normalizeRow(row);
     const i = arr.findIndex((x) => x.id === r.id);
     if (i < 0) {
@@ -279,7 +299,7 @@
   // Setelah push sukses: ganti baris lokal dengan versi server, KECUALI user sudah
   // mengubahnya lagi selama pengiriman berlangsung (updated_at lokal berbeda).
   function applyPushResult(kind, pushedSnapshot, serverRows) {
-    const arr = kind === "event" ? events : items;
+    const arr = arrOf(kind);
     const byId = {};
     serverRows.forEach((r) => { byId[r.id] = r; });
     pushedSnapshot.forEach((snap) => {
@@ -290,6 +310,25 @@
     });
     commit(kind);
   }
+
+  // ---------- Data admin: belanja, hitung stok, pengaturan ----------
+  const listOf = (kind) => arrOf(kind).filter((r) => !r.deleted);
+  function putRow(kind, row) {
+    const arr = arrOf(kind);
+    const now = U.nowISO();
+    const i = row.id ? arr.findIndex((x) => x.id === row.id) : -1;
+    let r;
+    if (i >= 0) { r = Object.assign(arr[i], row, { updated_at: now, _dirty: true }); }
+    else { r = Object.assign({ id: U.uid(), created_at: now, deleted: false }, row, { updated_at: now, _dirty: true }); arr.push(r); }
+    commit(kind);
+    return r;
+  }
+  const removeRow = (kind, id) => putRow(kind, { id, deleted: true });
+  // pengaturan disimpan per kunci (id teks), mis. "finance"
+  const getSetting = (id) => { const r = extra.setting.find((x) => x.id === id); return r ? r.value : null; };
+  const setSetting = (id, value) => putRow("setting", { id, value });
+  const allItems = () => items;
+  const allEvents = () => events;
 
   // ---------- Event aktif (yang terakhir dibuka) ----------
   const getActiveId = () => { try { return localStorage.getItem(K.active) || null; } catch (e) { return null; } };
@@ -303,6 +342,7 @@
     itemsOf, addItem, voidItem, restoreItem, voidLastOf, stats, payOf, discOf, setPayment, togglePayment, setDiscount,
     unsynced, pendingCount, mergeRemote, mergeRemoteMany, applyPushResult,
     getActiveId, setActiveId,
+    listOf, putRow, removeRow, getSetting, setSetting, allItems, allEvents,
     saveFailed: () => saveFailed,
   };
 })();

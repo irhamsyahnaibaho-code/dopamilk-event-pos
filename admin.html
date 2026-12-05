@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1e4da1">
+  <title>Admin Dopamilk · Stok &amp; Keuangan</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="img/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body class="admin">
+  <header class="sticky-top" id="header">
+    <div class="topbar">
+      <a class="icon-btn" href="index.html" aria-label="Kembali ke kasir">&#8592;</a>
+      <div class="tb-main">
+        <div class="tb-title">Admin Dopamilk</div>
+        <div class="tb-sub">
+          <span>Stok · Belanja · Keuangan</span>
+          <button id="syncPill" class="pill pill-local" type="button">Mode lokal</button>
+        </div>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs" role="tablist">
+      <button type="button" class="tab active" data-tab="ringkasan" role="tab">Ringkasan</button>
+      <button type="button" class="tab" data-tab="stok" role="tab">Stok</button>
+      <button type="button" class="tab" data-tab="belanja" role="tab">Belanja</button>
+      <button type="button" class="tab" data-tab="hpp" role="tab">HPP</button>
+      <button type="button" class="tab" data-tab="pengaturan" role="tab">Pengaturan</button>
+    </nav>
+  </header>
+
+  <main class="adm-main">
+    <!-- akses ditolak / perlu login -->
+    <section id="gate" class="gate hidden"></section>
+
+    <!-- ===== Ringkasan keuangan ===== -->
+    <section id="tab-ringkasan" class="tabpane">
+      <div class="month-bar">
+        <button type="button" class="icon-btn mnav" data-mnav="-1" aria-label="Bulan sebelumnya">&#8249;</button>
+        <div class="month-label" data-month-label></div>
+        <button type="button" class="icon-btn mnav" data-mnav="1" aria-label="Bulan berikutnya">&#8250;</button>
+        <button id="btnFinPdf" type="button" class="btn btn-primary btn-small">Unduh PDF bulanan</button>
+      </div>
+      <div id="finWarn"></div>
+      <div id="kpis" class="kpis"></div>
+      <div class="adm-grid">
+        <div class="panel"><h3>Per jenis lokasi</h3><div id="byKind"></div></div>
+        <div class="panel"><h3>Per lokasi</h3><div id="byLoc"></div></div>
+        <div class="panel"><h3>Titik impas (BEP) cup asli</h3><div id="bepBox"></div></div>
+        <div class="panel"><h3>Pengembalian investor</h3><div id="invBox"></div></div>
+        <div class="panel panel-wide"><h3>Penjualan per varian</h3><div id="byMenu"></div></div>
+      </div>
+    </section>
+
+    <!-- ===== Stok ===== -->
+    <section id="tab-stok" class="tabpane hidden">
+      <div id="stokKpis" class="kpis"></div>
+      <div class="adm-actions">
+        <button id="btnCount" type="button" class="btn btn-primary">Hitung stok fisik</button>
+        <span class="muted">Isi jumlah bahan yang benar-benar ada di gudang (stok awal atau opname).</span>
+      </div>
+      <div class="panel">
+        <h3>Cek target produksi</h3>
+        <div class="target-row">
+          <label class="field"><span>Target (cup, acuan Large)</span><input id="inpTarget" type="number" min="0" step="1" inputmode="numeric" placeholder="mis. 100"></label>
+        </div>
+        <div id="targetOut"></div>
+      </div>
+      <div class="panel">
+        <h3>Stok bahan &amp; kemasan</h3>
+        <div class="filter-chips" id="stokFilter">
+          <button type="button" class="fchip active" data-sf="all">Semua</button>
+          <button type="button" class="fchip" data-sf="beli">Perlu beli</button>
+          <button type="button" class="fchip" data-sf="Kemasan">Kemasan</button>
+          <button type="button" class="fchip" data-sf="Bahan Cair">Bahan cair</button>
+          <button type="button" class="fchip" data-sf="Bahan Kering">Bahan kering</button>
+        </div>
+        <div id="stokList" class="stok-list"></div>
+      </div>
+      <details class="panel">
+        <summary><h3>Kapasitas per varian</h3></summary>
+        <div id="capList"></div>
+      </details>
+    </section>
+
+    <!-- ===== Belanja ===== -->
+    <section id="tab-belanja" class="tabpane hidden">
+      <div class="adm-grid">
+        <div class="panel">
+          <h3>Catat belanja</h3>
+          <form id="buyForm" class="buy-form" autocomplete="off">
+            <label class="field"><span>Tanggal beli</span><input id="buyDate" type="date" required></label>
+            <label class="field"><span>Bahan / kemasan</span><select id="buyMat" required></select></label>
+            <div class="field-row">
+              <label class="field"><span>Jumlah (<b id="buyUnit">gr</b>)</span><input id="buyQty" type="number" min="0" step="any" inputmode="decimal" required></label>
+              <label class="field"><span>Total harga (Rp)</span><input id="buyTotal" type="number" min="0" step="1" inputmode="numeric" required></label>
+            </div>
+            <div id="buyHint" class="muted"></div>
+            <label class="field"><span>Catatan (opsional)</span><input id="buyNote" type="text" maxlength="80" placeholder="mis. toko, merek"></label>
+            <button type="submit" class="btn btn-primary btn-big">Simpan belanja</button>
+          </form>
+        </div>
+        <div class="panel">
+          <div class="month-bar">
+            <button type="button" class="icon-btn mnav" data-mnav="-1" aria-label="Bulan sebelumnya">&#8249;</button>
+            <div class="month-label" data-month-label></div>
+            <button type="button" class="icon-btn mnav" data-mnav="1" aria-label="Bulan berikutnya">&#8250;</button>
+          </div>
+          <div id="buySum" class="muted"></div>
+          <ul id="buyList" class="buy-list"></ul>
+        </div>
+        <div class="panel panel-wide">
+          <h3>Harga bahan aktif</h3>
+          <p class="muted">HPP memakai rata-rata harga beli bulan itu. Kalau belum ada belanja bulan itu, pakai pembelian terakhir, lalu harga awal dari Excel. Buffer = cadangan susut.</p>
+          <div id="priceTable"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== HPP ===== -->
+    <section id="tab-hpp" class="tabpane hidden">
+      <div class="month-bar">
+        <button type="button" class="icon-btn mnav" data-mnav="-1" aria-label="Bulan sebelumnya">&#8249;</button>
+        <div class="month-label" data-month-label></div>
+        <button type="button" class="icon-btn mnav" data-mnav="1" aria-label="Bulan berikutnya">&#8250;</button>
+      </div>
+      <div class="panel"><h3>HPP &amp; margin per varian</h3><p class="muted">Harga jual per daftar harga. Margin = (harga − HPP) ÷ harga.</p><div id="hppTable"></div></div>
+    </section>
+
+    <!-- ===== Pengaturan ===== -->
+    <section id="tab-pengaturan" class="tabpane hidden">
+      <div class="adm-grid">
+        <div class="panel">
+          <h3>Parameter keuangan</h3>
+          <form id="setForm" class="set-form"></form>
+        </div>
+        <div class="panel">
+          <h3>Akun &amp; data master</h3>
+          <div id="setInfo" class="muted"></div>
+        </div>
+        <div class="panel">
+          <h3>Backup data</h3>
+          <p class="muted">Simpan file ini ke Google Drive, misalnya seminggu sekali. Paket gratis Supabase tidak punya backup otomatis.</p>
+          <button id="btnBackupJson" type="button" class="btn btn-primary">Unduh backup lengkap (.json)</button>
+          <button id="btnBackupCsv" type="button" class="btn btn-ghost">Unduh penjualan untuk Excel (.csv)</button>
+          <div id="backupInfo" class="muted small"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast view-only hidden" role="status" aria-live="polite"></div>
+
+  <!-- ===== Hitung stok fisik ===== -->
+  <div id="modalCount" class="modal hidden" role="dialog" aria-modal="true" aria-label="Hitung stok fisik">
+    <div class="sheet">
+      <div class="sheet-head">
+        <div><h2>Hitung stok fisik</h2><div class="muted">Isi jumlah yang ada di gudang sekarang. Kolom yang tidak diubah tidak disimpan.</div></div>
+        <button class="icon-btn" data-close aria-label="Tutup">&#10005;</button>
+      </div>
+      <div id="countList" class="count-list"></div>
+      <div class="sheet-actions">
+        <button id="btnCountSave" class="btn btn-primary btn-big" type="button">Simpan hitungan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Login ===== -->
+  <div id="modalLogin" class="modal hidden" role="dialog" aria-modal="true" aria-label="Login">
+    <div class="sheet sheet-small">
+      <div class="sheet-head"><h2>Login admin</h2></div>
+      <form id="loginForm" autocomplete="on">
+        <label class="field"><span>Email</span><input id="inpEmail" type="email" autocomplete="username" required></label>
+        <label class="field"><span>Password</span><input id="inpPass" type="password" autocomplete="current-password" required></label>
+        <div id="loginErr" class="error hidden"></div>
+        <button class="btn btn-primary btn-big" type="submit" id="btnLogin">Masuk</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/vendor/jspdf.umd.min.js"></script>
+  <script src="js/vendor/jspdf.plugin.autotable.min.js"></script>
+  <script src="js/vendor/supabase.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/master.js"></script>
+  <script src="js/util.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/cloud.js"></script>
+  <script src="js/finance.js"></script>
+  <script src="js/admin-pdf.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

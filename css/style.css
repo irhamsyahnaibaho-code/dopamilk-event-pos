@@ -426,3 +426,30 @@ span.disc-chip { display: inline-block; min-height: 0; padding: 2px 10px; }
 @media (min-width: 1024px) { .side .promo-chip { min-height: 44px; } }
 
 @media (max-width: 400px) { .promo-wrap { gap: 5px; } .promo-chip { padding: 0 6px; font-size: .78rem; } }
+
+/* =====================================================================
+   MULTI-LOKASI (jenis sesi, lokasi, daftar harga)
+   ===================================================================== */
+select, input[type="number"], input[type="month"] {
+  width: 100%; border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px; background: #fff; outline: none; min-height: 48px; font: inherit; color: var(--ink);
+}
+select:focus, input[type="number"]:focus, input[type="month"]:focus { border-color: var(--blue); }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.seg-btn { border: 2px solid var(--line); background: #fff; color: var(--muted); border-radius: 12px; min-height: 46px; font-weight: 800; font-size: .9rem; padding: 0 6px; }
+.seg-btn.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+.list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.list-head .section-title { margin-bottom: 6px; }
+.btn-small { min-height: 38px; padding: 6px 12px; font-size: .85rem; border-radius: 10px; text-decoration: none; display: inline-flex; align-items: center; }
+.filter-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
+.fchip { border: 2px solid var(--line); background: #fff; color: var(--muted); border-radius: 999px; padding: 6px 14px; font-weight: 800; font-size: .85rem; min-height: 38px; }
+.fchip.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+.kind-badge { display: inline-block; font-size: .66rem; font-weight: 800; padding: 1px 8px; border-radius: 999px; margin-right: 4px; vertical-align: 1px; }
+.kind-badge.k-event { background: #e3ecfb; color: var(--blue); }
+.kind-badge.k-mitra { background: #efe6fd; color: #5b2bc4; }
+.kind-badge.k-outlet { background: #fff0d4; color: #8a5600; }
+/* kartu menu tanpa foto & satu ukuran */
+.tile-ph { width: clamp(76px, 52%, 132px); aspect-ratio: 108 / 112; border-radius: 12px; background: linear-gradient(160deg, #ffffff, var(--cream-2)); border: 2px dashed var(--line); display: grid; place-items: center; font-family: var(--font-head); font-weight: 700; color: var(--blue); font-size: .95rem; pointer-events: none; }
+.btn-one small { font-weight: 700; }
+@media (orientation: landscape) and (max-height: 520px) { .tile-ph { width: 54px; font-size: .7rem; } }
+@media (max-width: 360px) { .seg-btn { font-size: .8rem; } }

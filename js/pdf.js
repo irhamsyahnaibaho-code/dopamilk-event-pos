@@ -28,13 +28,14 @@
     doc.text(brand.toUpperCase(), M, 17);
     doc.setFontSize(11);
     doc.setFont("helvetica", "normal");
-    doc.text("Laporan Penjualan Event", M, 25);
+    doc.text("Laporan Penjualan", M, 25);
 
     // ----- Info event -----
     let y = 46;
     const infoRows = [
-      ["Event / Tenant", event.name],
-      ["Tanggal event", U.fmtDateLong(U.parseYMD(event.event_date))],
+      ["Jenis sesi", window.DOPA_MASTER.kindLabel(window.DOPA_MASTER.kindOf(event)) + " · " + window.DOPA_MASTER.tierLabel(window.DOPA_MASTER.tierOf(event))],
+      ["Event / Lokasi", event.name],
+      ["Tanggal", U.fmtDateLong(U.parseYMD(event.event_date))],
       ["Order pertama", stats.first ? U.fmtTime(stats.first) : "-"],
       ["Order terakhir", stats.last ? U.fmtTime(stats.last) : "-"],
       ["Laporan dibuat", U.fmtDateLong(new Date()) + ", " + U.fmtTime(new Date())],
@@ -177,7 +178,7 @@
         }
         prevActive = it;
       }
-      return [idx + 1, U.fmtTime(it.created_at), it.menu_name, it.size === "L" ? "Large" : "Regular", it.payment === "qris" ? "QRIS" : "Cash", promoText(it), U.rupiah(it.price), status];
+      return [idx + 1, U.fmtTime(it.created_at), it.menu_name, window.DOPA_MASTER.sizeLabel(it), it.payment === "qris" ? "QRIS" : "Cash", promoText(it), U.rupiah(it.price), status];
     });
 
     const afterY = doc.lastAutoTable.finalY + 10;
@@ -220,7 +221,7 @@
       doc.setFont("helvetica", "normal");
       doc.setFontSize(8);
       doc.setTextColor(...GREY);
-      doc.text("Automasi Pencatatan Event Dopa  |  " + event.name, M, H - 8);
+      doc.text("Automasi Pencatatan Dopa  |  " + event.name, M, H - 8);
       doc.text("Halaman " + p + " / " + pages, W - M, H - 8, { align: "right" });
     }
     return doc;

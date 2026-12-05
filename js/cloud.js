@@ -8,6 +8,20 @@
   const Store = window.DopaStore;
   const LS_LASTPULL = "dopa.lastpull.v1";
   const LS_EVERLOGIN = "dopa.everlogin.v1";
+  const LS_ADMIN = "dopa.admin.v1";
+  // kind di store -> nama tabel di Supabase. admin: hanya untuk akun admin (RLS di server)
+  const TABLES = [
+    { kind: "event", table: "events" },
+    { kind: "item", table: "order_items" },
+    // belanja & hitung stok: semua akun tim. settings: server hanya memberi baris yang boleh dibaca,
+    // dan hanya admin yang boleh mengirim perubahan (pushAdmin).
+    { kind: "purchase", table: "purchases", team: true },
+    { kind: "adjust", table: "stock_adjustments", team: true },
+    { kind: "setting", table: "settings", team: true, pushAdmin: true },
+  ];
+  const UNSYNCED_KEY = { event: "events", item: "items", purchase: "purchase", adjust: "adjust", setting: "setting" };
+  let isAdmin = false;
+  try { isAdmin = localStorage.getItem(LS_ADMIN) === "1"; } catch (e) {}
   const PAGE = 1000;
   const CHUNK = 200;
 
@@ -82,10 +96,28 @@
     stopRealtime();
     await sb.auth.signOut();
     session = null;
+    isAdmin = false;
+    localStorageSet(LS_ADMIN, "0");
     notify();
   }
 
-  function afterLogin() {
+  async function checkAdmin() {
+    if (!sb || !session) return false;
+    try {
+      const { data, error } = await sb.rpc("dopa_is_admin");
+      if (error) throw error;
+      isAdmin = data === true;
+    } catch (e) {
+      isAdmin = false; // fungsi belum dibuat (migrasi belum dijalankan) atau offline
+      if (!navigator.onLine) { try { isAdmin = localStorage.getItem(LS_ADMIN) === "1"; } catch (er) {} }
+    }
+    localStorageSet(LS_ADMIN, isAdmin ? "1" : "0");
+    notify();
+    return isAdmin;
+  }
+
+  async function afterLogin() {
+    await checkAdmin();
     startRealtime();
     syncNow();
   }
@@ -119,9 +151,12 @@
     if (!sb || !session || pushing) return;
     pushing = true;
     try {
-      const { events, items } = Store.unsynced();
-      if (events.length) await pushKind("event", "events", events);
-      if (items.length) await pushKind("item", "order_items", items);
+      const un = Store.unsynced();
+      for (const t of TABLES) {
+        if (t.pushAdmin && !isAdmin) continue;
+        const rows = un[UNSYNCED_KEY[t.kind]] || [];
+        if (rows.length) await pushKind(t.kind, t.table, rows);
+      }
       lastError = null;
     } catch (e) {
       lastError = e;
@@ -159,13 +194,14 @@
     if (!sb || !session || pulling) return;
     pulling = true;
     try {
-      const since = localStorageGet(LS_LASTPULL) || "1970-01-01T00:00:00Z";
-      const a = await pullTable("event", "events", since);
-      const b = await pullTable("item", "order_items", since);
-      const seen = [a, b].filter(Boolean).sort().pop();
-      if (seen) {
+      // tiap tabel punya penanda "terakhir diambil" sendiri
+      const legacy = localStorageGet(LS_LASTPULL);
+      for (const t of TABLES) {
+        const key = LS_LASTPULL + "." + t.table;
+        const since = localStorageGet(key) || (!t.team && legacy) || "1970-01-01T00:00:00Z";
+        const seen = await pullTable(t.kind, t.table, since);
         // mundur 5 detik sebagai pengaman
-        localStorageSet(LS_LASTPULL, new Date(Date.parse(seen) - 5000).toISOString());
+        if (seen) localStorageSet(key, new Date(Date.parse(seen) - 5000).toISOString());
       }
       lastError = null;
     } catch (e) {
@@ -192,8 +228,13 @@
     channel = sb
       .channel("dopa-sync")
       .on("postgres_changes", { event: "*", schema: "public", table: "order_items" }, (p) => p.new && p.new.id && Store.mergeRemote("item", p.new))
-      .on("postgres_changes", { event: "*", schema: "public", table: "events" }, (p) => p.new && p.new.id && Store.mergeRemote("event", p.new))
-      .subscribe((status) => {
+      .on("postgres_changes", { event: "*", schema: "public", table: "events" }, (p) => p.new && p.new.id && Store.mergeRemote("event", p.new));
+    {
+      TABLES.filter((t) => t.team).forEach((t) => {
+        channel.on("postgres_changes", { event: "*", schema: "public", table: t.table }, (p) => p.new && p.new.id && Store.mergeRemote(t.kind, p.new));
+      });
+    }
+    channel.subscribe((status) => {
         if (status === "SUBSCRIBED") { rtStatus = "live"; notify(); pull(); return; } // kejar yang terlewat saat koneksi putus
         rtStatus = "off";
         notify();
@@ -237,6 +278,11 @@
     syncNow,
     getState,
     hasSession: () => !!session,
+    // admin = boleh lihat keuangan, stok, belanja. Mode lokal (tanpa Supabase) dianggap admin.
+    isAdmin: () => (!enabled ? true : !!session && isAdmin),
+    // tim: semua akun login boleh buka Stok & Belanja
+    canStock: () => (!enabled ? true : !!session),
+    checkAdmin,
     everLoggedIn: () => localStorageGet(LS_EVERLOGIN) === "1",
     email: () => (session && session.user && session.user.email) || "",
     onState: (fn) => { subs.add(fn); return () => subs.delete(fn); },

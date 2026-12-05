@@ -5,10 +5,9 @@
   const U = window.DopaUtil;
   const Store = window.DopaStore;
   const Cloud = window.DopaCloud;
-  const MENU = window.DOPA_MENU;
+  const M = window.DOPA_MASTER;
   const CFG = window.DOPA_CONFIG || {};
-  const MENU_BY_ID = {};
-  MENU.items.forEach((m) => { MENU_BY_ID[m.id] = m; });
+  let MENU_BY_ID = {}; // menu sesi yang sedang dibuka (harga mengikuti daftar harga sesi)
 
   const $ = (id) => document.getElementById(id);
   const el = {
@@ -17,6 +16,8 @@
     totals: $("totals"), totCups: $("totCups"), totRev: $("totRev"), paySum: $("paySum"), rkPay: $("rkPay"), rkDisc: $("rkDisc"),
     viewEvents: $("viewEvents"), viewOrder: $("viewOrder"),
     inpName: $("inpEventName"), inpDate: $("inpEventDate"), btnCreate: $("btnCreate"),
+    kindSeg: $("kindSeg"), fldLocation: $("fldLocation"), selLocation: $("selLocation"), fldName: $("fldName"), lblName: $("lblName"),
+    selTier: $("selTier"), kindFilter: $("kindFilter"), btnAdmin: $("btnAdmin"),
     eventList: $("eventList"), eventEmpty: $("eventEmpty"), accountBox: $("accountBox"),
     closedBanner: $("closedBanner"), btnReopen: $("btnReopen"), menuGrid: $("menuGrid"),
     bottomBar: $("bottomBar"), btnHistory: $("btnHistory"), histBadge: $("histBadge"), btnRekap: $("btnRekap"),
@@ -80,7 +81,7 @@
   // "Normal" setelah satu tap) supaya tidak lupa dimatikan. Tombol "Sekali/Terus" mengubahnya
   // untuk acara yang semua pembelinya dapat potongan. Tidak disimpan: buka ulang = Normal.
   // ---------------------------------------------------------------
-  const PROMOS = (MENU.PROMOS || []).filter((p) => p && p.percent > 0);
+  const PROMOS = (M.PROMOS || []).filter((p) => p && p.percent > 0);
   let promo = null;          // { id, label, percent } | null
   let promoSticky = false;
 
@@ -206,6 +207,13 @@
       if (b) b.addEventListener("click", openLogin);
     }
     el.accountBox.classList.remove("hidden");
+    renderAccount_admin();
+  }
+
+  // tombol Admin hanya untuk akun admin (atau mode lokal)
+  function renderAccount_admin() {
+    el.btnAdmin.classList.toggle("hidden", !Cloud.canStock());
+    el.btnAdmin.innerHTML = Cloud.isAdmin() ? "Admin: stok &amp; keuangan &rarr;" : "Stok &amp; belanja &rarr;";
   }
 
   function openLogin() {
@@ -245,9 +253,9 @@
     el.totals.classList.add("hidden");
     el.bottomBar.classList.add("hidden");
     el.btnBack.classList.add("hidden");
-    el.tbTitle.textContent = "Automasi Pencatatan Event Dopa";
+    el.tbTitle.textContent = "Automasi Pencatatan Dopa";
     el.tbTitle.classList.add("wrap");
-    el.tbSub.textContent = "Pencatatan order tenant Dopamilk";
+    el.tbSub.textContent = "Event tenant · Mitra · Outlet";
     closeModal(el.modalHistory);
     closeModal(el.modalRekap);
     if (!el.inpDate.value) el.inpDate.value = U.todayYMD();
@@ -256,8 +264,10 @@
     window.scrollTo(0, 0);
   }
 
+  let listFilter = "all";
   function renderEventList() {
-    const list = Store.listEvents();
+    const all = Store.listEvents();
+    const list = listFilter === "all" ? all : all.filter((ev) => M.kindOf(ev) === listFilter);
     el.eventEmpty.classList.toggle("hidden", list.length > 0);
     el.eventList.innerHTML = list
       .map((ev) => {
@@ -266,7 +276,7 @@
         return (
           '<li class="ev" data-id="' + ev.id + '">' +
           '<div class="ev-top"><div><div class="ev-name">' + U.esc(ev.name) + '</div>' +
-          '<div class="ev-date">' + U.esc(U.fmtDateLong(U.parseYMD(ev.event_date))) + "</div></div>" +
+          '<div class="ev-date"><span class="kind-badge k-' + M.kindOf(ev) + '">' + U.esc(M.kindLabel(M.kindOf(ev))) + "</span> " + U.esc(U.fmtDateLong(U.parseYMD(ev.event_date))) + "</div></div>" +
           '<span class="chip' + (closed ? " chip-closed" : "") + '">' + (closed ? "Selesai" : "Berjalan") + "</span></div>" +
           '<div class="ev-nums"><div><b>' + s.cups + "</b><span>cup</span></div><div><b>" + U.rupiah(s.revenue) + "</b><span>omset</span></div></div>" +
           '<div class="ev-actions">' +
@@ -291,20 +301,76 @@
     else if (act === "pdf") downloadPdf(id);
     else if (act === "del") {
       const s = Store.stats(id);
-      if (confirm('Hapus event "' + ev.name + '"?\n\nBerisi ' + s.cups + " cup / " + U.rupiah(s.revenue) + ". Event ini akan hilang dari daftar.")) {
+      if (confirm('Hapus sesi "' + ev.name + '"?\n\nBerisi ' + s.cups + " cup / " + U.rupiah(s.revenue) + ". Sesi ini akan hilang dari daftar dan tidak dihitung di laporan keuangan.")) {
         Store.deleteEvent(id);
       }
     }
   });
 
+  el.kindFilter.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-filter]");
+    if (!b) return;
+    listFilter = b.dataset.filter;
+    el.kindFilter.querySelectorAll(".fchip").forEach((x) => x.classList.toggle("active", x === b));
+    renderEventList();
+  });
+
+  // ----- form sesi baru: jenis -> lokasi -> daftar harga -----
+  const LS_KIND = "dopa.newkind.v1";
+  let newKind = "event";
+  try { newKind = localStorage.getItem(LS_KIND) || "event"; } catch (e) {}
+  el.selTier.innerHTML = M.TIERS.map((t) => '<option value="' + t.id + '">' + U.esc(t.label) + "</option>").join("");
+
+  function renderNewForm() {
+    el.kindSeg.querySelectorAll(".seg-btn").forEach((b) => {
+      const on = b.dataset.kind === newKind;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    const isEvent = newKind === "event";
+    el.fldLocation.classList.toggle("hidden", isEvent);
+    if (!isEvent) {
+      const locs = M.LOCATIONS.filter((l) => l.kind === newKind);
+      el.selLocation.innerHTML = locs.map((l) => '<option value="' + l.id + '">' + U.esc(l.name) + "</option>").join("") +
+        '<option value="__lain">Lokasi lain…</option>';
+    }
+    syncLocation();
+  }
+  function syncLocation() {
+    const isEvent = newKind === "event";
+    const lain = !isEvent && el.selLocation.value === "__lain";
+    el.fldName.classList.toggle("hidden", !isEvent && !lain);
+    el.lblName.textContent = isEvent ? "Nama event / tenant" : newKind === "mitra" ? "Nama mitra" : "Nama outlet";
+    el.inpName.placeholder = isEvent ? "mis. UII Fest 2026 - Tenant Dopamilk" : newKind === "mitra" ? "mis. SD Al-Azhar" : "mis. Outlet Kedua";
+    const loc = M.LOCATIONS.find((l) => l.id === el.selLocation.value);
+    el.selTier.value = isEvent ? "event" : loc ? loc.tier : (M.KINDS.find((k) => k.id === newKind) || {}).tier || "outlet";
+  }
+  el.kindSeg.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-kind]");
+    if (!b) return;
+    newKind = b.dataset.kind;
+    try { localStorage.setItem(LS_KIND, newKind); } catch (err) {}
+    renderNewForm();
+  });
+  el.selLocation.addEventListener("change", syncLocation);
+  renderNewForm();
+
   el.btnCreate.addEventListener("click", () => {
-    const name = el.inpName.value.trim();
+    const isEvent = newKind === "event";
+    const loc = !isEvent ? M.LOCATIONS.find((l) => l.id === el.selLocation.value) : null;
+    const name = loc ? loc.name : el.inpName.value.trim();
     if (!name) {
       el.inpName.focus();
-      showToast({ msg: "Isi dulu nama event / tenant-nya.", isErr: true, ms: 2500 });
+      showToast({ msg: isEvent ? "Isi dulu nama event / tenant-nya." : "Isi dulu nama lokasinya.", isErr: true, ms: 2500 });
       return;
     }
-    const ev = Store.createEvent({ name, event_date: el.inpDate.value || U.todayYMD() });
+    const ev = Store.createEvent({
+      name,
+      event_date: el.inpDate.value || U.todayYMD(),
+      kind: newKind,
+      location: isEvent ? null : name,
+      tier: el.selTier.value || "event",
+    });
     el.inpName.value = "";
     openEvent(ev.id);
   });
@@ -313,26 +379,31 @@
   // ---------------------------------------------------------------
   // Layar order
   // ---------------------------------------------------------------
-  function buildMenu() {
+  function buildMenu(tier) {
     let html = "";
-    MENU.groups.forEach((g) => {
-      const items = MENU.items.filter((i) => i.group === g.id);
-      if (!items.length) return;
-      html += '<div class="group-title">' + U.esc(g.title) + "</div><div class=\"grid\">";
-      items.forEach((i) => {
+    MENU_BY_ID = {};
+    M.menuFor(tier).forEach((g) => {
+      html += '<div class="group-title">' + U.esc(g.title) + '</div><div class="grid">';
+      g.items.forEach((i) => {
+        MENU_BY_ID[i.id] = i;
+        const hasL = i.large != null;
+        const pic = i.img
+          ? '<img src="' + U.esc(i.img) + '" alt="" draggable="false">'
+          : '<span class="tile-ph" aria-hidden="true">' + U.esc(i.single ? i.unit : "Milk") + "</span>";
         html +=
-          '<div class="tile" data-id="' + i.id + '">' +
-          '<button type="button" class="tile-main" data-act="add" data-size="R" aria-label="Tambah ' + U.esc(i.name) + ' Regular">' +
+          '<div class="tile' + (hasL ? "" : " tile-single") + '" data-id="' + i.id + '">' +
+          '<button type="button" class="tile-main" data-act="add" data-size="R" aria-label="Tambah ' + U.esc(i.name) + (hasL ? " Regular" : "") + '">' +
           (i.best ? '<span class="best">Best seller</span>' : "") +
-          '<span class="tile-count zero" data-count>0</span>' +
-          '<img src="' + U.esc(i.img) + '" alt="" draggable="false">' +
+          '<span class="tile-count zero" data-count>0</span>' + pic +
           '<span class="tile-name">' + U.esc(i.name) + "</span>" +
           '<span class="tile-price">' + U.rupiah(i.price) + "</span>" +
           '<span class="tile-split" data-split></span>' +
           "</button>" +
           '<div class="tile-actions">' +
           '<button type="button" class="btn-minus" data-act="minus" aria-label="Kurangi ' + U.esc(i.name) + '">&minus;</button>' +
-          '<button type="button" class="btn-large" data-act="add" data-size="L" aria-label="Tambah ' + U.esc(i.name) + ' Large">+ Large <small>' + U.rupiah(MENU.largePrice(i)) + "</small></button>" +
+          (hasL
+            ? '<button type="button" class="btn-large" data-act="add" data-size="L" aria-label="Tambah ' + U.esc(i.name) + ' Large">+ Large <small>' + U.rupiah(i.large) + "</small></button>"
+            : '<button type="button" class="btn-large btn-one" data-act="add" data-size="R" aria-label="Tambah ' + U.esc(i.name) + '">+1 <small>' + U.esc(i.unit || "Regular") + "</small></button>") +
           "</div></div>";
       });
       html += "</div>";
@@ -353,8 +424,8 @@
     el.btnBack.classList.remove("hidden");
     el.tbTitle.textContent = ev.name;
     el.tbTitle.classList.remove("wrap");
-    el.tbSub.textContent = U.fmtDateShort(U.parseYMD(ev.event_date));
-    buildMenu();
+    el.tbSub.textContent = M.kindLabel(M.kindOf(ev)) + " · " + U.fmtDateShort(U.parseYMD(ev.event_date));
+    buildMenu(M.tierOf(ev));
     updateOrderView();
     requestWake();
     window.scrollTo(0, 0);
@@ -423,6 +494,7 @@
     const tile = btn.closest(".tile");
     const menu = MENU_BY_ID[tile.dataset.id];
     if (!menu) return;
+    const unitTxt = (sz) => (!menu.single && sz === "L" ? " (Large)" : "");
 
     if (btn.dataset.act === "add") {
       const size = btn.dataset.size === "L" ? "L" : "R";
@@ -432,7 +504,7 @@
       vibrate(18);
       if (used && !promoSticky) { promo = null; renderPromo(); }
       showToast({
-        msg: "+1 " + menu.name + (size === "L" ? " (Large)" : "") + " · " + PAY_LABEL[payMode] + (used ? " · " + used.label : ""),
+        msg: "+1 " + menu.name + unitTxt(size) + " · " + PAY_LABEL[payMode] + (used ? " · " + used.label : ""),
         sub: U.fmtTime(it.created_at) + " · " + U.rupiah(it.price) + (used ? " (potong " + U.rupiah(Store.discOf(it).amount) + ")" : ""),
         undo: { label: "Batal", fn: () => { Store.voidItem(it.id); vibrate(30); } },
       });
@@ -442,7 +514,7 @@
       if (it) {
         vibrate(30);
         showToast({
-          msg: "−1 " + menu.name + (it.size === "L" ? " (Large)" : ""),
+          msg: "−1 " + menu.name + unitTxt(it.size),
           sub: "Pesanan jam " + U.fmtTime(it.created_at) + " dibatalkan",
           undo: { label: "Kembalikan", fn: () => Store.restoreItem(it.id) },
         });
@@ -504,7 +576,7 @@
         return (
           '<li class="h-row' + (it.voided ? " voided" : "") + (dup ? " dup" : "") + '">' +
           '<div><span class="h-no">#' + no + '</span><span class="h-time">' + U.fmtTime(it.created_at) + "</span></div>" +
-          '<div class="h-info"><b>' + U.esc(it.menu_name) + "</b><small>" + (it.size === "L" ? "Large" : "Regular") + ' · <span class="nw">' + (hasD ? "<s>" + U.rupiah(it.price + dd.amount) + "</s>" : "") + U.rupiah(it.price) + "</span>" +
+          '<div class="h-info"><b>' + U.esc(it.menu_name) + "</b><small>" + U.esc(M.sizeLabel(it)) + ' · <span class="nw">' + (hasD ? "<s>" + U.rupiah(it.price + dd.amount) + "</s>" : "") + U.rupiah(it.price) + "</span>" +
           (it.voided ? " · batal " + (it.voided_at ? U.fmtTime(it.voided_at) : "") : "") + "</small>" +
           '<div class="h-tags">' + chip + dchip + (dup ? '<span class="h-warn">⚠ mirip dobel</span>' : "") + "</div></div>" +
           act + "</li>"
@@ -561,7 +633,7 @@
     const ev = Store.getEvent(currentId);
     if (!ev) return;
     const s = Store.stats(currentId);
-    el.rekapEvent.textContent = ev.name + " · " + U.fmtDateLong(U.parseYMD(ev.event_date));
+    el.rekapEvent.textContent = M.kindLabel(M.kindOf(ev)) + " · " + ev.name + " · " + U.fmtDateLong(U.parseYMD(ev.event_date));
     el.rkCups.textContent = s.cups;
     el.rkRev.textContent = U.rupiah(s.revenue);
     el.rkPay.innerHTML = ["cash", "qris"].map((k) =>
@@ -593,11 +665,11 @@
   el.btnPdf.addEventListener("click", () => downloadPdf(currentId));
   el.btnClose.addEventListener("click", () => {
     const s = Store.stats(currentId);
-    if (!confirm("Akhiri event ini?\n\n" + s.cups + " cup · " + U.rupiah(s.revenue) + "\n\nEvent bisa dibuka lagi kapan saja.")) return;
+    if (!confirm("Akhiri sesi ini?\n\n" + s.cups + " cup · " + U.rupiah(s.revenue) + "\n\nSesi bisa dibuka lagi kapan saja.")) return;
     Store.updateEvent(currentId, { status: "closed" });
     closeModal(el.modalRekap);
     showEvents();
-    showToast({ msg: "Event ditutup. Total " + s.cups + " cup · " + U.rupiah(s.revenue), ms: 5000 });
+    showToast({ msg: "Sesi ditutup. Total " + s.cups + " cup · " + U.rupiah(s.revenue), ms: 5000 });
   });
 
   function downloadPdf(id) {
@@ -648,6 +720,7 @@
   if (resume && Store.getEvent(resume) && !Store.getEvent(resume).deleted) openEvent(resume);
   else showEvents();
 
+  Cloud.onState(renderAccount_admin);
   Cloud.init().then(() => {
     if (Cloud.enabled && !Cloud.hasSession() && navigator.onLine) openLogin();
   });

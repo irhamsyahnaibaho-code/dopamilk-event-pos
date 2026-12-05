@@ -1,7 +1,7 @@
 {
-  "name": "Automasi Pencatatan Event Dopa",
-  "short_name": "Event Dopa",
-  "description": "Pencatatan order tenant event Dopamilk",
+  "name": "Automasi Pencatatan Dopa",
+  "short_name": "Dopa POS",
+  "description": "Pencatatan order Dopamilk: event tenant, mitra, outlet",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

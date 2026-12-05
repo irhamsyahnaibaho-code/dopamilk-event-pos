@@ -1,0 +1,131 @@
+/* =====================================================================
+   HALAMAN ADMIN (stok, belanja, keuangan)
+   ===================================================================== */
+.admin .topbar a.icon-btn { text-decoration: none; display: grid; place-items: center; }
+.tabs { display: flex; gap: 4px; overflow-x: auto; padding: 0 10px 8px; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { flex: 0 0 auto; border: 0; border-radius: 999px; padding: 8px 16px; min-height: 40px; font-weight: 800; font-size: .9rem; background: rgba(255, 255, 255, .14); color: #fff; }
+.tab.active { background: #fff; color: var(--blue); }
+
+.adm-main { padding: 14px; max-width: 1240px; margin: 0 auto; padding-bottom: 60px; }
+.tabpane { display: grid; gap: 14px; }
+.gate { background: #fff; border: 2px solid var(--line); border-radius: var(--radius); padding: 20px; display: grid; gap: 10px; max-width: 560px; margin: 30px auto; }
+.gate code, .admin code { background: var(--cream-2); padding: 1px 6px; border-radius: 6px; font-size: .85em; }
+
+.month-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.month-bar .icon-btn { background: #fff; color: var(--blue); border: 2px solid var(--line); }
+.month-label { font-family: var(--font-head); font-weight: 600; font-size: 1.2rem; color: var(--blue); min-width: 150px; text-align: center; }
+.month-bar .btn-small { margin-left: auto; }
+
+.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.kpi { background: #fff; border: 2px solid var(--line); border-radius: 14px; padding: 10px 12px; display: grid; gap: 2px; align-content: start; min-width: 0; }
+.kpi span { font-size: .7rem; font-weight: 800; letter-spacing: .4px; color: var(--muted); text-transform: uppercase; }
+.kpi b { font-family: var(--font-head); font-size: 1.3rem; color: var(--blue); line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kpi small { font-size: .74rem; color: var(--muted); font-weight: 600; line-height: 1.3; }
+.kpi.k-orange { background: var(--orange); border-color: var(--orange); }
+.kpi.k-orange b, .kpi.k-orange span, .kpi.k-orange small { color: #2d1d00; }
+.kpi.k-pos b { color: #17803f; }
+.kpi.k-neg b { color: #b3261e; }
+
+.adm-grid { display: grid; gap: 14px; }
+.panel { background: #fff; border: 2px solid var(--line); border-radius: var(--radius); padding: 14px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.panel h3 { font-size: 1.05rem; }
+details.panel > summary { list-style: none; cursor: pointer; }
+details.panel > summary::-webkit-details-marker { display: none; }
+details.panel > summary h3::after { content: "  ▾"; font-size: .8em; }
+.small { font-size: .78rem; }
+
+.notice { background: #fff3d6; border: 2px solid var(--orange); border-radius: 12px; padding: 8px 12px; font-size: .88rem; font-weight: 600; color: #5a3a00; margin-bottom: 8px; }
+.notice.ok { background: #e3f6ea; border-color: #46b26f; color: #14562f; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--blue); font-weight: 800; text-decoration: underline; cursor: pointer; }
+
+.adm-table { width: 100%; border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums; }
+.adm-table th { background: var(--blue); color: #fff; padding: 8px; font-size: .74rem; text-align: left; white-space: nowrap; }
+.adm-table td { padding: 7px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+.adm-table td:not(:first-child), .adm-table th:not(:first-child) { text-align: right; white-space: nowrap; }
+.adm-table tfoot td { background: var(--orange); font-weight: 800; color: #2d1d00; }
+.panel .table-wrap { overflow-x: auto; }
+.adm-table small { font-weight: 700; }
+.neg { color: #b3261e; }
+.pos { color: #17803f; }
+
+/* BEP & investor */
+.bep-status { font-family: var(--font-head); font-weight: 600; color: var(--blue); font-size: 1.05rem; }
+.bar-row { display: grid; gap: 3px; }
+.bar-label { font-size: .82rem; color: var(--ink); }
+.bar { height: 10px; border-radius: 999px; background: var(--cream-2); overflow: hidden; }
+.bar.big { height: 16px; }
+.bar i { display: block; height: 100%; border-radius: 999px; background: var(--blue); }
+.bar.b-green i { background: #46b26f; }
+.bar.b-orange i { background: var(--orange); }
+.bar.b-purple i { background: #7048e8; }
+.bar.b-ghost i { background: repeating-linear-gradient(45deg, #9fb5e0, #9fb5e0 6px, #c9d6f0 6px, #c9d6f0 12px); }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 4px 0 0; font-size: .86rem; }
+.facts dt { color: var(--muted); font-weight: 700; }
+.facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.inv-top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.inv-top b { font-family: var(--font-head); font-size: 1.5rem; color: #5b2bc4; }
+.inv-top span { color: var(--muted); font-size: .85rem; font-weight: 700; }
+
+/* stok */
+.adm-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.stok-list { display: grid; gap: 8px; }
+.stok-row { border: 2px solid var(--line); border-radius: 12px; padding: 9px 12px; display: grid; gap: 2px; }
+.sr-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.sr-qty { font-size: .95rem; }
+.sr-qty b { font-family: var(--font-head); font-size: 1.15rem; color: var(--blue); }
+.sr-qty b.neg { color: #b3261e; }
+.sr-meta { font-size: .74rem; color: var(--muted); line-height: 1.35; }
+.st { font-size: .7rem; font-weight: 800; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.st.s-ok { background: #d9f5e4; color: #176b3a; }
+.st.s-warn { background: #fff0d4; color: #8a5600; }
+.st.s-bad { background: #ffe3e0; color: #8f1f12; }
+.st.s-mute { background: var(--cream-2); color: var(--muted); }
+.target-row { max-width: 260px; }
+
+.count-list { display: grid; gap: 6px; }
+.count-cat { font-family: var(--font-head); color: var(--blue); font-weight: 600; margin-top: 8px; }
+.count-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px 34px; gap: 8px; align-items: center; background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 6px 10px; }
+.count-row b { display: block; font-size: .9rem; }
+.count-row small { color: var(--muted); font-size: .72rem; }
+.count-row input { min-height: 42px; padding: 6px 10px; text-align: right; }
+.count-row em { font-style: normal; color: var(--muted); font-size: .8rem; }
+
+/* belanja */
+.buy-form { display: grid; gap: 10px; }
+.buy-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.buy-row { display: flex; justify-content: space-between; gap: 10px; align-items: center; border: 2px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+.buy-row small { display: block; color: var(--muted); font-size: .74rem; }
+.buy-amt { display: flex; align-items: center; gap: 8px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.buy-amt .h-btn { min-height: 34px; padding: 4px 10px; }
+.set-form { display: grid; gap: 10px; }
+.t-price td:first-child, .t-hpp td:first-child, .t-menu td:first-child { white-space: normal; min-width: 150px; }
+
+@media (min-width: 600px) {
+  .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .set-form { grid-template-columns: 1fr 1fr; }
+  .set-form .btn { grid-column: span 1; }
+  .stok-list { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 900px) {
+  .adm-grid { grid-template-columns: 1fr 1fr; }
+  .panel-wide { grid-column: 1 / -1; }
+  .stok-list { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* header admin selalu: judul di atas, tab di bawah */
+.admin .sticky-top { display: block !important; }
+.admin .sticky-top .topbar { display: flex !important; }
+.admin .tabs { justify-content: flex-start; }
+@media (min-width: 900px) { .admin .tabs { padding: 0 max(14px, calc((100% - 1240px) / 2 + 14px)) 10px; } }
+/* tabel tidak boleh melebar keluar kartu di HP */
+.panel > *, .tabpane > * { min-width: 0; max-width: 100%; }
+.panel .table-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+@media (max-width: 599px) {
+  .adm-main { padding: 10px; }
+  .adm-table { font-size: .78rem; }
+  .adm-table th, .adm-table td { padding: 6px 5px; }
+  .facts { font-size: .8rem; }
+  .count-row { grid-template-columns: minmax(0, 1fr) 96px 28px; }
+}
+.panel > .btn { width: 100%; }
