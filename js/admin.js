@@ -235,7 +235,12 @@
   function renderStok() {
     const stk = F.stock();
     $("stokKpis").innerHTML =
-      kpi("Bisa buat", num(stk.kapasitas) + " cup", "acuan Large · dibatasi " + U.esc(stk.dibatasi), "k-orange") +
+      kpi("Bisa buat (perkiraan)", num(stk.kapasitas) + " cup",
+        stk.limit
+          ? "dibatasi " + U.esc(stk.limit.name) + ": sisa " + num(stk.limit.qty, 1) + " " + U.esc(stk.limit.unit) +
+            (stk.limit.qty <= 0 ? " · catat belanja atau hitung ulang" : "") +
+            (stk.basicUncounted.length ? " · belum dihitung: " + U.esc(stk.basicUncounted.join(", ")) : "")
+          : "isi Hitung stok fisik dulu", "k-orange") +
       kpi("Nilai persediaan", rp(stk.nilai), "bahan " + rp(stk.nilaiBahan) + " · kemasan " + rp(stk.nilaiKemasan)) +
       kpi("Perlu dibeli", stk.perluBeli.length + " bahan", stk.perluBeli.length ? stk.perluBeli.slice(0, 3).map((r) => U.esc(r.name)).join(", ") : "semua aman", stk.perluBeli.length ? "k-neg" : "k-pos") +
       kpi("Belum dihitung", stk.belumDihitung + " bahan", "lakukan hitung stok awal sekali");
@@ -283,22 +288,41 @@
     $("countList").innerHTML = stk.rows.map((r) => {
       const head = r.cat !== cat ? '<div class="count-cat">' + U.esc((cat = r.cat)) + "</div>" : "";
       const v = Math.max(0, Math.round(r.qty * 10) / 10);
-      return head + '<label class="count-row"><span><b>' + U.esc(r.name) + "</b><small>" + (r.counted ? "sistem: " + num(r.qty, 1) : "belum pernah dihitung") + "</small></span>" +
-        '<input type="number" min="0" step="any" inputmode="decimal" data-code="' + r.code + '" data-sys="' + v + '" data-new="' + (r.counted ? 0 : 1) + '" value="' + (r.counted ? v : "") + '" placeholder="' + (r.counted ? "" : "isi jumlah") + '">' +
-        "<em>" + U.esc(r.unit) + "</em></label>";
+      const pack = Number(r.packQty) || 1;
+      return head + '<div class="count-row"><div class="cr-name"><b>' + U.esc(r.name) + "</b><small>" +
+        (r.counted ? "sistem: " + num(r.qty, 1) + " " + U.esc(r.unit) : "belum pernah dihitung") +
+        (pack > 1 ? " · 1 kemasan = " + num(pack) + " " + U.esc(r.unit) : "") + "</small></div>" +
+        (pack > 1
+          ? '<label class="cr-pack"><input type="number" min="0" step="any" inputmode="decimal" data-pack="' + pack + '" placeholder="0"><em>kemasan</em></label><span class="cr-eq">=</span>'
+          : '<span class="cr-pack"></span><span class="cr-eq"></span>') +
+        '<label class="cr-total"><input type="number" min="0" step="any" inputmode="decimal" data-code="' + r.code + '" data-unit="' + U.esc(r.unit) + '" data-name="' + U.esc(r.name) + '" data-packsize="' + pack + '" data-sys="' + v + '" data-new="' + (r.counted ? 0 : 1) + '" value="' + (r.counted ? v : "") + '" placeholder="' + (r.counted ? "" : "isi") + '"><em>' + U.esc(r.unit) + "</em></label></div>";
     }).join("");
     openModal($("modalCount"));
   });
+  // isi jumlah kemasan -> total satuan terisi otomatis (mis. 2 kemasan sealer = 2.400 pcs)
+  $("countList").addEventListener("input", (e) => {
+    const pk = e.target.closest("input[data-pack]");
+    if (!pk) return;
+    const total = pk.closest(".count-row").querySelector("input[data-code]");
+    if (pk.value === "") return;
+    total.value = Math.round(Number(pk.value) * Number(pk.dataset.pack) * 10) / 10;
+  });
   $("btnCountSave").addEventListener("click", () => {
-    let n = 0;
+    const changed = [];
     $("countList").querySelectorAll("input[data-code]").forEach((inp) => {
       if (inp.value === "") return;
       const v = Number(inp.value);
       if (!isFinite(v) || v < 0) return;
-      if (inp.dataset.new === "1" || Math.abs(v - Number(inp.dataset.sys)) > 1e-9) {
-        Store.putRow("adjust", { material: inp.dataset.code, kind: "hitung", qty: v, note: null });
-        n++;
-      }
+      if (inp.dataset.new === "1" || Math.abs(v - Number(inp.dataset.sys)) > 1e-9) changed.push({ inp, v });
+    });
+    // cek salah satuan: angka sangat kecil dibanding 1 kemasan (mis. sealer diisi 2 padahal satuannya pcs)
+    const odd = changed.filter((c) => c.v > 0 && Number(c.inp.dataset.packsize) >= 50 && c.v < Number(c.inp.dataset.packsize) / 50);
+    if (odd.length && !confirm("Cek satuannya dulu:\n\n" + odd.map((c) => "• " + c.inp.dataset.name + ": " + c.v + " " + c.inp.dataset.unit + " (1 kemasan = " + num(Number(c.inp.dataset.packsize)) + " " + c.inp.dataset.unit + ")").join("\n") +
+      "\n\nAngka ini sangat kecil. Kalau maksudnya jumlah kemasan, isi di kolom \"kemasan\".\n\nTetap simpan?")) return;
+    let n = 0;
+    changed.forEach(({ inp, v }) => {
+      Store.putRow("adjust", { material: inp.dataset.code, kind: "hitung", qty: v, note: null });
+      n++;
     });
     closeModal($("modalCount"));
     toast(n ? n + " hitungan stok disimpan." : "Tidak ada perubahan.");

@@ -25,12 +25,38 @@
   let items = load(K.items);
   const extra = {};
   Object.keys(EXTRA).forEach((k) => { extra[k] = load(EXTRA[k]); });
+  const t = (x) => Date.parse(x) || 0;
   const arrOf = (kind) => (kind === "event" ? events : kind === "item" ? items : extra[kind]);
   const listeners = new Set();
   let saveFailed = false;
 
+  // ---------- beberapa tab di perangkat yang sama (mis. kasir + admin) ----------
+  // Semua tab berbagi localStorage. Sebelum menyimpan, gabungkan dulu isi disk supaya
+  // data yang baru ditulis tab lain tidak tertimpa; dan dengarkan perubahan dari tab lain.
+  const KEY_OF = Object.assign({ event: K.events, item: K.items }, EXTRA);
+  function mergeDisk(kind) {
+    const arr = arrOf(kind);
+    const disk = load(KEY_OF[kind]);
+    if (!disk.length) return false;
+    const idx = {};
+    arr.forEach((r, i) => { idx[r.id] = i; });
+    let changed = false;
+    disk.forEach((d) => {
+      if (!d || !d.id) return;
+      const i = idx[d.id];
+      if (i == null) { arr.push(d); idx[d.id] = arr.length - 1; changed = true; }
+      else if (t(d.updated_at) > t(arr[i].updated_at)) { arr[i] = d; changed = true; }
+    });
+    return changed;
+  }
+  window.addEventListener("storage", (e) => {
+    const kind = Object.keys(KEY_OF).find((k) => KEY_OF[k] === e.key);
+    if (kind && mergeDisk(kind)) emit(kind);
+  });
+
   function persist() {
     try {
+      Object.keys(KEY_OF).forEach(mergeDisk);
       localStorage.setItem(K.events, JSON.stringify(events));
       localStorage.setItem(K.items, JSON.stringify(items));
       Object.keys(EXTRA).forEach((k) => localStorage.setItem(EXTRA[k], JSON.stringify(extra[k])));
@@ -51,7 +77,6 @@
     emit(kind);
   }
 
-  const t = (x) => Date.parse(x) || 0;
 
   // ---------- Event ----------
   function listEvents() {

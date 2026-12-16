@@ -36,13 +36,26 @@
   let rtStatus = "off";
   let rtRetry = null;
   const subs = new Set();
+  let lastOkAt = 0; // jam terakhir berhasil cek data ke cloud
+
+  // Permintaan yang menggantung (sinyal putus-sambung, layar terkunci) tidak boleh
+  // menahan sinkron selamanya: batasi tiap permintaan maksimal 20 detik.
+  function withTimeout(promise, ms) {
+    let timer;
+    return Promise.race([
+      promise,
+      new Promise((_, rej) => { timer = setTimeout(() => rej(new Error("Koneksi lambat, dicoba lagi otomatis")), ms || 20000); }),
+    ]).finally(() => clearTimeout(timer));
+  }
+  const pad = (n) => String(n).padStart(2, "0");
+  const clock = (ms) => { const d = new Date(ms); return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds()); };
 
   // ---------- status untuk indikator di layar ----------
   function getState() {
     const pending = Store.pendingCount();
     if (!enabled) return { code: "local", label: "Mode lokal", pending, detail: "Supabase belum diisi di js/config.js — data hanya tersimpan di HP ini." };
     if (!session) return { code: "signedout", label: "Login cloud", pending, detail: "Ketuk untuk login agar data masuk ke Supabase." };
-    if (pending === 0 && !lastError) return { code: "synced", label: "Tersimpan di cloud", pending, detail: (session.user && session.user.email) + " · " + (rtStatus === "live" ? "live" : "cek otomatis tiap 6 detik") };
+    if (pending === 0 && !lastError) return { code: "synced", label: "Tersimpan di cloud", pending, detail: (session.user && session.user.email) + " · " + (rtStatus === "live" ? "live" : "cek otomatis tiap 6 detik") + (lastOkAt ? " · terakhir cek " + clock(lastOkAt) : "") };
     if (lastError || !navigator.onLine) {
       return { code: "offline", label: pending ? "Offline · " + pending + " belum terkirim" : "Offline", pending, detail: lastError ? String(lastError.message || lastError) : "Tidak ada sinyal. Data aman di HP dan terkirim otomatis nanti." };
     }
@@ -63,6 +76,10 @@
     sb.auth.onAuthStateChange((event, s) => {
       const had = !!session;
       session = s || null;
+      // token login diperpanjang otomatis tiap ±1 jam -> sambungan live ikut diperbarui
+      if (event === "TOKEN_REFRESHED" && session && sb.realtime && sb.realtime.setAuth) {
+        try { sb.realtime.setAuth(session.access_token); } catch (e) {}
+      }
       if (session) localStorageSet(LS_EVERLOGIN, "1");
       if (session && !had) afterLogin();
       if (!session && had) { stopRealtime(); }
@@ -104,7 +121,7 @@
   async function checkAdmin() {
     if (!sb || !session) return false;
     try {
-      const { data, error } = await sb.rpc("dopa_is_admin");
+      const { data, error } = await withTimeout(sb.rpc("dopa_is_admin"), 15000);
       if (error) throw error;
       isAdmin = data === true;
     } catch (e) {
@@ -141,7 +158,7 @@
     for (let i = 0; i < rows.length; i += CHUNK) {
       const part = rows.slice(i, i + CHUNK);
       const snapshot = part.map((r) => ({ id: r.id, updated_at: r.updated_at }));
-      const { data, error } = await sb.from(table).upsert(part.map(strip), { onConflict: "id" }).select();
+      const { data, error } = await withTimeout(sb.from(table).upsert(part.map(strip), { onConflict: "id" }).select());
       if (error) throw error;
       Store.applyPushResult(kind, snapshot, data || []);
     }
@@ -179,7 +196,7 @@
     let from = 0;
     let maxSeen = null;
     for (;;) {
-      const { data, error } = await sb.from(table).select("*").gt("updated_at", since).order("updated_at", { ascending: true }).range(from, from + PAGE - 1);
+      const { data, error } = await withTimeout(sb.from(table).select("*").gt("updated_at", since).order("updated_at", { ascending: true }).range(from, from + PAGE - 1));
       if (error) throw error;
       if (!data || !data.length) break;
       Store.mergeRemoteMany(kind, data);
@@ -204,6 +221,7 @@
         if (seen) localStorageSet(key, new Date(Date.parse(seen) - 5000).toISOString());
       }
       lastError = null;
+      lastOkAt = Date.now();
     } catch (e) {
       lastError = e;
     } finally {
@@ -256,14 +274,18 @@
 
   // ---------- pemicu otomatis ----------
   if (enabled) {
-    window.addEventListener("online", () => { notify(); syncNow(); });
+    // sambungan live sering putus diam-diam saat HP tidur / pindah jaringan -> pasang ulang
+    const reviveRealtime = () => { if (session && rtStatus !== "live") { stopRealtime(); startRealtime(); } };
+    window.addEventListener("online", () => { notify(); reviveRealtime(); syncNow(); });
     window.addEventListener("offline", notify);
-    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") syncNow(); });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { reviveRealtime(); syncNow(); } });
     setInterval(() => { if (session && navigator.onLine && (Store.pendingCount() > 0 || lastError)) syncNow(); }, 20000);
     // Jaring pengaman "live": kalau realtime telat/putus, ambil perubahan terbaru tiap 6 detik
     // (hanya saat layar terlihat; query-nya ringan karena hanya yang berubah).
     setInterval(() => {
       if (session && navigator.onLine && document.visibilityState === "visible" && !pushing) pull();
+      // pengaman: kalau lama tidak ada cek yang berhasil, pasang ulang sambungan live
+      if (session && navigator.onLine && lastOkAt && Date.now() - lastOkAt > 45000) reviveRealtime();
     }, 6000);
     Store.onChange(() => { schedulePush(); notify(); });
   } else {

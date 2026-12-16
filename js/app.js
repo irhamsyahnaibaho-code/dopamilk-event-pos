@@ -93,13 +93,20 @@
     });
     const custom = promo && promo.id === "custom";
     chips.push('<button type="button" class="promo-chip' + (custom ? " active" : "") + '" data-promo="custom">' + (custom ? U.esc(promo.label) : "Lainnya") + "</button>");
-    chips.push('<button type="button" class="promo-chip promo-sticky' + (promoSticky ? " active" : "") + '" data-promo="sticky" aria-pressed="' + promoSticky + '" title="Sekali: potongan hangus setelah 1 tap. Terus: tetap aktif sampai diganti.">' + (promoSticky ? "Terus" : "Sekali") + "</button>");
+    chips.push('<button type="button" class="promo-chip promo-sticky' + (promoSticky ? " active" : "") + '" data-promo="sticky" aria-pressed="' + promoSticky + '" title="Sekali: potongan hangus setelah 1 tap. Terus: tetap aktif sampai diganti.">' + (promoSticky ? '<span class="lbl-s">Terus</span><span class="lbl-l">Mode: terus aktif (ketuk untuk sekali pakai)</span>' : '<span class="lbl-s">Sekali</span><span class="lbl-l">Mode: sekali pakai (ketuk untuk terus aktif)</span>') + "</button>");
     document.querySelectorAll("[data-promo-root]").forEach((r) => { r.innerHTML = chips.join(""); });
+    const pb = document.getElementById("btnPromo");
+    if (pb) {
+      pb.textContent = promo ? "✓ " + promo.label + (promoSticky ? " · terus" : "") : "Promo";
+      pb.classList.toggle("active", !!promo);
+    }
   }
+  document.getElementById("btnPromo").addEventListener("click", () => openModal(document.getElementById("modalPromo")));
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-promo]");
     if (!b) return;
     const k = b.dataset.promo;
+    const inSheet = !!b.closest("#modalPromo"); // dicek sebelum tombol digambar ulang
     if (k === "sticky") promoSticky = !promoSticky;
     else if (k === "none") promo = null;
     else if (k === "custom") {
@@ -114,6 +121,9 @@
     }
     renderPromo();
     vibrate(12);
+    // di HP: setelah memilih potongan, lembar pilihan langsung tertutup
+    const mp = document.getElementById("modalPromo");
+    if (k !== "sticky" && inSheet) closeModal(mp);
   });
   renderPromo();
 
@@ -250,6 +260,7 @@
     hideToast();
     el.viewEvents.classList.remove("hidden");
     el.viewOrder.classList.add("hidden");
+    document.body.classList.remove("in-order");
     el.totals.classList.add("hidden");
     el.bottomBar.classList.add("hidden");
     el.btnBack.classList.add("hidden");
@@ -276,7 +287,7 @@
         return (
           '<li class="ev" data-id="' + ev.id + '">' +
           '<div class="ev-top"><div><div class="ev-name">' + U.esc(ev.name) + '</div>' +
-          '<div class="ev-date"><span class="kind-badge k-' + M.kindOf(ev) + '">' + U.esc(M.kindLabel(M.kindOf(ev))) + "</span> " + U.esc(U.fmtDateLong(U.parseYMD(ev.event_date))) + "</div></div>" +
+          '<div class="ev-date"><span class="kind-badge k-' + M.kindOf(ev) + '">' + U.esc(M.kindLabel(M.kindOf(ev))) + "</span> " + U.esc(U.fmtDateShort(U.parseYMD(ev.event_date))) + "</div></div>" +
           '<span class="chip' + (closed ? " chip-closed" : "") + '">' + (closed ? "Selesai" : "Berjalan") + "</span></div>" +
           '<div class="ev-nums"><div><b>' + s.cups + "</b><span>cup</span></div><div><b>" + U.rupiah(s.revenue) + "</b><span>omset</span></div></div>" +
           '<div class="ev-actions">' +
@@ -319,7 +330,8 @@
   const LS_KIND = "dopa.newkind.v1";
   let newKind = "event";
   try { newKind = localStorage.getItem(LS_KIND) || "event"; } catch (e) {}
-  el.selTier.innerHTML = M.TIERS.map((t) => '<option value="' + t.id + '">' + U.esc(t.label) + "</option>").join("");
+  const TIER_SHORT = { event: "Event", outlet: "Outlet", salman: "Salman 14oz" };
+  el.selTier.innerHTML = M.TIERS.map((t) => '<option value="' + t.id + '">' + U.esc(TIER_SHORT[t.id] || t.label) + "</option>").join("");
 
   function renderNewForm() {
     el.kindSeg.querySelectorAll(".seg-btn").forEach((b) => {
@@ -419,6 +431,7 @@
     lastCups = lastRev = null;
     el.viewEvents.classList.add("hidden");
     el.viewOrder.classList.remove("hidden");
+    document.body.classList.add("in-order");
     el.totals.classList.remove("hidden");
     el.bottomBar.classList.remove("hidden");
     el.btnBack.classList.remove("hidden");
@@ -569,7 +582,7 @@
           : '<button type="button" class="pay-chip ' + pk + '" data-h="pay" data-id="' + it.id + '" aria-label="Ganti metode pembayaran">' + PAY_LABEL[pk] + "</button>";
         const dd = Store.discOf(it);
         const hasD = dd.pct > 0 || dd.amount > 0;
-        const dlabel = hasD ? (dd.label || "Diskon " + dd.pct + "%") : "Tanpa promo";
+        const dlabel = hasD ? (dd.label || "Diskon " + dd.pct + "%") : "+ Promo";
         const dchip = closed || it.voided
           ? (hasD ? '<span class="disc-chip on">' + U.esc(dlabel) + "</span>" : "")
           : '<button type="button" class="disc-chip' + (hasD ? " on" : "") + '" data-h="disc" data-id="' + it.id + '" aria-label="Ganti potongan">' + U.esc(dlabel) + "</button>";

@@ -262,7 +262,8 @@
     // sama seperti angka "Bisa Buat" di Excel. Bahan khusus (powder, creamer) lihat per varian.
     const basic = {};
     M.MATERIALS.forEach((m) => { if (larges.length && larges.every((r) => r.qty[m.code])) basic[m.code] = true; });
-    const withCap = rows.filter((r) => r.bisaBuat != null && basic[r.code]);
+    // bahan yang belum pernah dihitung/dibeli tidak dianggap 0 (belum diketahui), jadi tidak menahan kapasitas
+    const withCap = rows.filter((r) => r.bisaBuat != null && basic[r.code] && r.status !== "BELUM DIHITUNG");
     const limit = withCap.reduce((a, r) => (!a || r.bisaBuat < a.bisaBuat ? r : a), null);
     const byCode = Object.fromEntries(rows.map((r) => [r.code, r]));
     // kapasitas per varian (dibatasi bahan resep yang paling sedikit)
@@ -278,6 +279,8 @@
     return {
       rows, capacity, unknown,
       kapasitas: limit ? limit.bisaBuat : 0, dibatasi: limit ? limit.name : "",
+      limit: limit ? { name: limit.name, qty: limit.qty, unit: limit.unit, takaran: limit.takaran } : null,
+      basicUncounted: rows.filter((r) => basic[r.code] && r.status === "BELUM DIHITUNG").map((r) => r.name),
       nilai: rows.reduce((s, r) => s + r.nilai, 0),
       nilaiBahan: rows.filter((r) => r.cat !== "Kemasan" && r.cat !== "BHP").reduce((s, r) => s + r.nilai, 0),
       nilaiKemasan: rows.filter((r) => r.cat === "Kemasan" || r.cat === "BHP").reduce((s, r) => s + r.nilai, 0),

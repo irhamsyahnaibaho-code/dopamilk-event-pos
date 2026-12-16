@@ -125,11 +125,13 @@
   </section>
 
   <footer id="bottomBar" class="bottombar hidden">
-    <div class="pay-toggle" role="group" aria-label="Metode pembayaran untuk tap berikutnya">
-      <button type="button" class="pay-btn" data-pay="cash">Cash</button>
-      <button type="button" class="pay-btn" data-pay="qris">QRIS</button>
+    <div class="bb-top">
+      <div class="pay-toggle" role="group" aria-label="Metode pembayaran untuk tap berikutnya">
+        <button type="button" class="pay-btn" data-pay="cash">Cash</button>
+        <button type="button" class="pay-btn" data-pay="qris">QRIS</button>
+      </div>
+      <button type="button" id="btnPromo" class="promo-btn" aria-haspopup="dialog">Promo</button>
     </div>
-    <div class="promo-wrap" data-promo-root role="group" aria-label="Potongan untuk tap berikutnya"></div>
     <div class="bb-row">
       <button id="btnHistory" class="btn btn-ghost" type="button">Riwayat <span id="histBadge" class="badge">0</span></button>
       <button id="btnRekap" class="btn btn-primary" type="button">Rekap &amp; PDF</button>
@@ -137,6 +139,17 @@
   </footer>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- ===== Pilih potongan (HP & tablet) ===== -->
+  <div id="modalPromo" class="modal hidden" role="dialog" aria-modal="true" aria-label="Pilih potongan">
+    <div class="sheet sheet-small">
+      <div class="sheet-head">
+        <div><h2>Potongan tap berikutnya</h2><div class="muted">Sekali = hangus setelah 1 tap. Terus = aktif sampai diganti.</div></div>
+        <button class="icon-btn" data-close aria-label="Tutup">&#10005;</button>
+      </div>
+      <div class="promo-wrap promo-sheet" data-promo-root role="group" aria-label="Potongan"></div>
+    </div>
+  </div>
 
   <!-- ===== Riwayat ===== -->
   <div id="modalHistory" class="modal hidden" role="dialog" aria-modal="true" aria-label="Riwayat pencatatan">

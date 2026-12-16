@@ -129,3 +129,25 @@ details.panel > summary h3::after { content: "  ▾"; font-size: .8em; }
   .count-row { grid-template-columns: minmax(0, 1fr) 96px 28px; }
 }
 .panel > .btn { width: 100%; }
+@media (max-width: 599px) {
+  .tab { padding: 6px 12px; min-height: 36px; font-size: .82rem; }
+  .tabs { padding: 0 8px 8px; }
+  .month-bar .btn-small { margin-left: 0; flex: 1 1 100%; justify-content: center; }
+  .month-label { font-size: 1.05rem; min-width: 130px; flex: 1; }
+  .kpi { padding: 8px 10px; }
+  .kpi b { font-size: 1.12rem; }
+  .kpi small { font-size: .68rem; }
+  .panel { padding: 12px; }
+}
+
+/* hitung stok: kemasan = total satuan */
+.count-row { grid-template-columns: minmax(0, 1fr) 96px 14px 110px; }
+.count-row .cr-name small { display: block; }
+.cr-pack, .cr-total { display: grid; gap: 1px; }
+.cr-pack em, .cr-total em { font-style: normal; color: var(--muted); font-size: .66rem; text-align: right; }
+.cr-eq { color: var(--muted); font-weight: 800; text-align: center; }
+@media (max-width: 599px) {
+  .count-row { grid-template-columns: 1fr 1fr; row-gap: 4px; }
+  .count-row .cr-name { grid-column: 1 / -1; }
+  .cr-eq { display: none; }
+}
