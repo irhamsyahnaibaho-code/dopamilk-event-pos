@@ -76,7 +76,8 @@
     y += 30;
 
     // ----- Rekap per metode pembayaran -----
-    const PAYC = { cash: [47, 158, 91], qris: [112, 72, 232] };
+    const PAYC = { cash: [47, 158, 91], qris: [112, 72, 232], shopee: [214, 74, 32], gofood: [0, 128, 60] };
+    const pays = window.DOPA_MASTER.PAYMENTS.filter((p) => p.id !== "gratis" && (!p.kinds || stats.byPay[p.id].cups));
     doc.setTextColor(...BLUE);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(12);
@@ -85,10 +86,7 @@
       startY: y + 3,
       margin: { left: M, right: M },
       head: [["Metode", "Total cup", "Omset"]],
-      body: [
-        ["Cash", stats.byPay.cash.cups, U.rupiah(stats.byPay.cash.revenue)],
-        ["QRIS", stats.byPay.qris.cups, U.rupiah(stats.byPay.qris.revenue)],
-      ],
+      body: pays.map((p) => [p.label, stats.byPay[p.id].cups, U.rupiah(stats.byPay[p.id].revenue)]),
       foot: [["TOTAL", { content: String(stats.cups), styles: { halign: "center" } }, { content: U.rupiah(stats.revenue), styles: { halign: "right" } }]],
       theme: "grid",
       styles: { fontSize: 9.5, cellPadding: 2.2, lineColor: [220, 214, 204], lineWidth: 0.2 },
@@ -97,7 +95,7 @@
       columnStyles: { 1: { halign: "center" }, 2: { halign: "right" } },
       didParseCell: (d) => {
         if (d.section === "body" && d.column.index === 0) {
-          d.cell.styles.textColor = d.row.index === 0 ? PAYC.cash : PAYC.qris;
+          d.cell.styles.textColor = PAYC[pays[d.row.index].id];
           d.cell.styles.fontStyle = "bold";
         }
       },
@@ -128,6 +126,28 @@
         footStyles: { fillColor: ORANGE, textColor: [30, 30, 30], fontStyle: "bold" },
         columnStyles: { 1: { halign: "center" }, 2: { halign: "right" } },
         showFoot: "lastPage",
+      });
+      y = doc.lastAutoTable.finalY + 10;
+    }
+
+    // ----- Jatah & cup gratis (hanya kalau ada) -----
+    const progRows = Object.values(stats.prog);
+    if (progRows.length) {
+      const L = window.DOPA_MASTER.PROGRAM.LABEL;
+      if (y > doc.internal.pageSize.getHeight() - 60) { doc.addPage(); y = 20; }
+      doc.setTextColor(...BLUE);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(12);
+      doc.text("Jatah & cup gratis", M, y);
+      doc.autoTable({
+        startY: y + 3,
+        margin: { left: M, right: M },
+        head: [["Program", "Cup", "Harga normal", "Dibayar", "Keterangan"]],
+        body: progRows.map((g) => [L[g.tipe], g.cups, U.rupiah(g.nilai), U.rupiah(g.paid), g.tipe === "fams" ? "Sudah termasuk total omset" : "Tidak dihitung cup terjual"]),
+        theme: "grid",
+        styles: { fontSize: 9.5, cellPadding: 2.2, lineColor: [220, 214, 204], lineWidth: 0.2 },
+        headStyles: { fillColor: BLUE, textColor: 255, halign: "center" },
+        columnStyles: { 1: { halign: "center" }, 2: { halign: "right" }, 3: { halign: "right" } },
       });
       y = doc.lastAutoTable.finalY + 10;
     }
@@ -164,6 +184,7 @@
     const warn = (window.DOPA_CONFIG && window.DOPA_CONFIG.DOUBLE_TAP_WARN_SECONDS) || 3;
     let prevActive = null;
     const promoText = (it) => {
+      if (it.tipe && it.tipe !== "jual") return window.DOPA_MASTER.PROGRAM.LABEL[it.tipe] + (it.penerima ? ": " + it.penerima : "");
       const pct = Number(it.discount_pct) || 0, amt = Number(it.discount_amount) || 0;
       return pct || amt ? (it.discount_label || "Diskon " + pct + "%") : "-";
     };
@@ -178,7 +199,7 @@
         }
         prevActive = it;
       }
-      return [idx + 1, U.fmtTime(it.created_at), it.menu_name, window.DOPA_MASTER.sizeLabel(it), it.payment === "qris" ? "QRIS" : "Cash", promoText(it), U.rupiah(it.price), status];
+      return [idx + 1, U.fmtTime(it.created_at), it.menu_name, window.DOPA_MASTER.sizeLabel(it), window.DOPA_MASTER.payLabel(it.payment), promoText(it), U.rupiah(it.price), status];
     });
 
     const afterY = doc.lastAutoTable.finalY + 10;
@@ -197,13 +218,13 @@
     doc.autoTable({
       startY: startY + 8,
       margin: { left: M, right: M, bottom: 18 },
-      head: [["No", "Jam", "Menu", "Ukuran", "Bayar", "Promo", "Harga", "Status"]],
+      head: [["No", "Jam", "Menu", "Ukuran", "Bayar", "Promo / jatah", "Harga", "Status"]],
       body: logRows.length ? logRows : [[{ content: "Belum ada pencatatan", colSpan: 8, styles: { halign: "center", textColor: GREY } }]],
       theme: "striped",
       styles: { fontSize: 8.5, cellPadding: 1.8 },
       headStyles: { fillColor: BLUE, textColor: 255 },
       alternateRowStyles: { fillColor: [252, 249, 244] },
-      columnStyles: { 0: { halign: "center", cellWidth: 12 }, 1: { cellWidth: 22, fontStyle: "bold" }, 3: { cellWidth: 18 }, 4: { cellWidth: 15 }, 5: { cellWidth: 24 }, 6: { halign: "right", cellWidth: 24 }, 7: { cellWidth: 34 } },
+      columnStyles: { 0: { halign: "center", cellWidth: 12 }, 1: { cellWidth: 22, fontStyle: "bold" }, 3: { cellWidth: 18 }, 4: { cellWidth: 21 }, 5: { cellWidth: 28 }, 6: { halign: "right", cellWidth: 24 }, 7: { cellWidth: 28 } },
       didParseCell: (d) => {
         if (d.section === "head" && d.column.index === 6) d.cell.styles.halign = "right";
         if (d.section === "body" && d.row.raw && String(d.row.raw[7] || "").startsWith("BATAL")) {

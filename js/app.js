@@ -53,12 +53,19 @@
   // Metode pembayaran aktif (diingat per perangkat). Tiap tap menu dicatat dengan
   // metode yang sedang aktif; bisa diganti per baris di Riwayat.
   // ---------------------------------------------------------------
-  const PAY_LABEL = { cash: "Cash", qris: "QRIS" };
+  const PAY_LABEL = Object.fromEntries(M.PAYMENTS.map((p) => [p.id, p.label]));
+  const paysNow = () => M.paysFor(currentId ? M.kindOf(Store.getEvent(currentId)) : "event");
   const LS_PAY = "dopa.pay.v1";
   let payMode = "cash";
   try { payMode = localStorage.getItem(LS_PAY) === "qris" ? "qris" : "cash"; } catch (e) {}
 
   function renderPayToggle() {
+    const list = paysNow();
+    if (!list.some((p) => p.id === payMode)) payMode = "cash"; // mis. pindah dari outlet ke event
+    document.querySelectorAll(".pay-toggle").forEach((r) => {
+      r.classList.toggle("pay-4", list.length > 2);
+      r.innerHTML = list.map((p) => '<button type="button" class="pay-btn" data-pay="' + p.id + '">' + U.esc(p.short || p.label) + "</button>").join("");
+    });
     document.body.dataset.paymode = payMode;
     document.querySelectorAll(".pay-btn").forEach((b) => {
       const on = b.dataset.pay === payMode;
@@ -69,7 +76,7 @@
   document.addEventListener("click", (e) => {
     const b = e.target.closest(".pay-btn");
     if (!b) return;
-    payMode = b.dataset.pay === "qris" ? "qris" : "cash";
+    payMode = b.dataset.pay;
     try { localStorage.setItem(LS_PAY, payMode); } catch (err) {}
     renderPayToggle();
     vibrate(12);
@@ -107,6 +114,7 @@
     if (!b) return;
     const k = b.dataset.promo;
     const inSheet = !!b.closest("#modalPromo"); // dicek sebelum tombol digambar ulang
+    if (k !== "sticky" && prog) setProg(null);
     if (k === "sticky") promoSticky = !promoSticky;
     else if (k === "none") promo = null;
     else if (k === "custom") {
@@ -126,6 +134,182 @@
     if (k !== "sticky" && inSheet) closeModal(mp);
   });
   renderPromo();
+
+  // ---------------------------------------------------------------
+  // Jatah & cup gratis. prog = mode untuk tap berikutnya:
+  // { tipe, penerima, catatan, harga, left, take } ; left = sisa cup, take() = urusan ke PNDI
+  // ---------------------------------------------------------------
+  const PG = window.DopaProg;
+  const Pndi = window.DopaPndi;
+  const PLABEL = M.PROGRAM.LABEL;
+  const DAY = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+  const dayOf = (iso) => { const d = new Date(iso); return DAY[d.getDay()] + " " + d.getDate() + "/" + (d.getMonth() + 1); };
+  let prog = null;
+  let progTab = "fitri";
+  let pndiData = null;   // hasil terakhir dari Dashboard PNDI
+  let pndiErr = null;
+  let pndiBusy = false;
+  let tapBusy = false;   // mencegah tap dobel saat menunggu PNDI
+
+  function setProg(p) {
+    prog = p;
+    if (p) { promo = null; renderPromo(); }
+    const bar = $("modeBar");
+    bar.classList.toggle("hidden", !p);
+    document.body.classList.toggle("mode-reg", !!p && (p.tipe === "fitri" || p.tipe === "musyrif"));
+    if (!p) return;
+    $("modeTitle").textContent = PLABEL[p.tipe] + (p.tipe === "fitri" ? "" : ": " + p.penerima);
+    $("modeSub").textContent = (p.harga ? U.rupiah(p.harga) + " per cup" : "Gratis") +
+      (p.tipe === "fitri" || p.tipe === "musyrif" ? ", ukuran Reguler" : "") + " · tap menunya, sisa " + p.left + " cup";
+  }
+  $("btnModeOff").addEventListener("click", () => setProg(null));
+
+  function startProg(p) {
+    if (isClosed()) { showToast({ msg: "Sesi ini sudah ditutup. Buka kembali dulu.", isErr: true }); return; }
+    setProg(p);
+    closeModal($("modalProg"));
+    vibrate(12);
+  }
+
+  function qtyField(id) {
+    return '<label class="field prog-qty"><span>Jumlah cup</span><input id="' + id + '" type="number" min="1" max="50" step="1" value="1" inputmode="numeric"></label>';
+  }
+  const qtyOf = (id) => Math.min(50, Math.max(1, Math.round(Number($(id).value) || 1)));
+
+  function renderProg() {
+    document.querySelectorAll("#progTabs [data-pt]").forEach((b) => {
+      const on = b.dataset.pt === progTab;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    const box = $("progBody");
+    if (progTab === "fitri") {
+      const used = PG.fitriUsed();
+      const left = PG.fitriLeft();
+      box.innerHTML = "<p>1 cup gratis per pekan, semua varian ukuran Reguler. Pekan dihitung Senin sampai Minggu.</p>" +
+        '<div class="prog-status ' + (left ? "ok" : "no") + '">' + (left ? "Pekan ini belum diambil" : "Pekan ini sudah diambil: " + used.map((i) => U.esc(i.menu_name) + ", " + dayOf(i.created_at)).join("; ")) + "</div>" +
+        '<button type="button" class="btn btn-primary btn-big" data-pg="fitri"' + (left ? "" : " disabled") + ">Pakai jatah Fitri</button>";
+    } else if (progTab === "fams") {
+      box.innerHTML = "<p>Harga khusus <b>" + U.rupiah(M.PROGRAM.FAMS_HARGA) + "</b> untuk semua varian, Reguler maupun Large. Isi jumlah cup, lalu pilih namanya.</p>" + qtyField("famsQty") +
+        '<div class="fams-grid">' + M.PROGRAM.FAMS.map((n) => {
+          const c = PG.famsWeek(n).length;
+          return '<button type="button" class="fams-btn" data-pg="fams" data-name="' + U.esc(n) + '"><b>' + U.esc(n) + "</b><small>" + (c ? c + " cup pekan ini" : "belum ambil pekan ini") + "</small></button>";
+        }).join("") + "</div>";
+    } else if (progTab === "marketing") {
+      const keepN = $("mkName") ? $("mkName").value : "", keepW = $("mkWhy") ? $("mkWhy").value : "";
+      box.innerHTML = "<p>Cup gratis untuk influencer, sampel, atau kerja sama. Tidak dihitung sebagai penjualan, dan biayanya masuk beban marketing.</p>" +
+        '<label class="field"><span>Nama penerima</span><input id="mkName" type="text" maxlength="60" placeholder="mis. @kulinerjogja" value="' + U.esc(keepN) + '"></label>' +
+        '<label class="field"><span>Keperluan (opsional)</span><input id="mkWhy" type="text" maxlength="100" placeholder="mis. review Reels" value="' + U.esc(keepW) + '"></label>' + qtyField("mkQty") +
+        '<button type="button" class="btn btn-primary btn-big" data-pg="marketing">Lanjut pilih menu</button>' +
+        '<p class="muted">Biaya berupa uang, seperti iklan atau endorse, dicatat di Admin &gt; Program.</p>';
+    } else renderMusyrif(box);
+  }
+
+  function renderMusyrif(box) {
+    const q = $("msQ") ? $("msQ").value : "";
+    let html = "<p>1 cup Reguler gratis tiap 7 cup terjual. Jatahnya dihitung otomatis dari pesanan di Dashboard PNDI.</p>";
+    if (pndiBusy) html += '<div class="prog-status">Mengambil data dari Dashboard PNDI…</div>';
+    else if (pndiErr) {
+      html += '<div class="prog-status no">' + U.esc(pndiErr.message) + "</div>" +
+        (pndiErr.code === "login" ? '<a class="btn btn-ghost btn-block" href="../dopamilk-dashboard/mitra.html">Buka Dashboard PNDI</a>' : "") +
+        '<button type="button" class="btn btn-primary btn-big" data-pg="reload">Coba lagi</button>';
+    } else if (pndiData) {
+      html += '<label class="field"><span>Cari nama, halaqoh, atau kode voucher</span><input id="msQ" type="text" autocomplete="off" value="' + U.esc(q) + '"></label><div id="msList"></div>' +
+        '<button type="button" class="btn btn-ghost btn-block" data-pg="reload">Perbarui daftar</button>';
+    }
+    box.innerHTML = html;
+    if ($("msList")) {
+      drawMusyrifList();
+      $("msQ").addEventListener("input", drawMusyrifList);
+    }
+  }
+  function drawMusyrifList() {
+    const q = $("msQ").value.trim().toLowerCase();
+    const hit = (...a) => !q || a.join(" ").toLowerCase().includes(q);
+    const who = (r) => "Gel " + U.esc(r.gelombang) + " · Halaqoh " + U.esc(r.halaqoh);
+    const rw = pndiData.reward.map((r, i) => ({ r, i })).filter(({ r }) => hit(r.musyrif, r.halaqoh, "gel " + r.gelombang));
+    const vc = pndiData.voucher.map((v, i) => ({ v, i })).filter(({ v }) => hit(v.kode_voucher, v.info.musyrif, v.info.halaqoh));
+    $("msList").innerHTML = "<h3>Jatah yang bisa diambil</h3>" +
+      (rw.length ? rw.map(({ r, i }) => '<div class="ms-row"><div><b>' + U.esc(r.musyrif) + "</b><small>" + who(r) + " · " + r.total_cup + " cup terjual</small></div>" +
+        '<span class="ms-n">' + r.reward_sisa + ' cup</span><div class="ms-act"><button type="button" class="btn btn-primary" data-pg="klaim" data-i="' + i + '">Ambil 1 cup</button>' +
+        '<button type="button" class="btn btn-ghost" data-pg="voucher" data-i="' + i + '">Jadikan voucher</button></div></div>').join("") : '<p class="muted">Tidak ada jatah yang cocok.</p>') +
+      "<h3>Voucher yang masih berlaku</h3>" +
+      (vc.length ? vc.map(({ v, i }) => '<div class="ms-row"><div><b>' + U.esc(v.kode_voucher) + "</b><small>" + U.esc(v.info.musyrif || "Musyrif") + (v.berlaku_sampai ? " · sampai " + U.esc(U.fmtDateShort(U.parseYMD(String(v.berlaku_sampai).slice(0, 10)))) : "") + "</small></div>" +
+        '<span class="ms-n">' + v.jumlah_cup + ' cup</span><div class="ms-act"><button type="button" class="btn btn-primary" data-pg="tukar" data-i="' + i + '">Tukar 1 cup</button></div></div>').join("") : '<p class="muted">Tidak ada voucher yang cocok.</p>');
+  }
+  async function loadPndi() {
+    if (pndiBusy) return;
+    pndiBusy = true; pndiErr = null;
+    if (progTab === "musyrif") renderProg();
+    try { pndiData = await Pndi.load(); } catch (e) { pndiErr = e; }
+    pndiBusy = false;
+    if (progTab === "musyrif") renderProg();
+  }
+
+  function openProg() {
+    renderProg();
+    openModal($("modalProg"));
+    if (progTab === "musyrif") loadPndi();
+  }
+  document.addEventListener("click", (e) => { if (e.target.closest("[data-open-prog]")) openProg(); });
+  $("progTabs").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-pt]");
+    if (!b) return;
+    progTab = b.dataset.pt;
+    renderProg();
+    if (progTab === "musyrif") loadPndi();
+  });
+  $("progBody").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-pg]");
+    if (!b || b.disabled) return;
+    const act = b.dataset.pg;
+    if (act === "reload") loadPndi();
+    else if (act === "fitri") startProg({ tipe: "fitri", penerima: "Fitri", harga: 0, left: 1 });
+    else if (act === "fams") startProg({ tipe: "fams", penerima: b.dataset.name, harga: M.PROGRAM.FAMS_HARGA, left: qtyOf("famsQty") });
+    else if (act === "marketing") {
+      const n = $("mkName").value.trim();
+      if (!n) { $("mkName").focus(); showToast({ msg: "Isi dulu nama penerimanya.", isErr: true, ms: 2500 }); return; }
+      startProg({ tipe: "marketing", penerima: n, catatan: $("mkWhy").value.trim() || null, harga: 0, left: qtyOf("mkQty") });
+      $("mkName").value = ""; $("mkWhy").value = "";
+    } else if (act === "klaim") {
+      const r = pndiData.reward[b.dataset.i];
+      startProg({ tipe: "musyrif", penerima: r.musyrif, catatan: "Gel " + r.gelombang + ", halaqoh " + r.halaqoh, harga: 0, left: 1, take: () => Pndi.klaim(r) });
+    } else if (act === "tukar") {
+      const v = pndiData.voucher[b.dataset.i];
+      startProg({ tipe: "musyrif", penerima: v.info.musyrif || "Musyrif", catatan: "Voucher " + v.kode_voucher, harga: 0, left: 1, take: () => Pndi.tukar(v) });
+    } else if (act === "voucher") {
+      const r = pndiData.reward[b.dataset.i];
+      if (!confirm("Simpan " + r.reward_sisa + " cup jatah " + r.musyrif + " jadi voucher yang berlaku 1 bulan?")) return;
+      b.disabled = true;
+      try {
+        const v = await Pndi.jadikanVoucher(r);
+        await loadPndi();
+        alert("Voucher untuk " + r.musyrif + ":\n\n" + v.kode.join("\n") + "\n\nBerlaku sampai " + U.fmtDateLong(U.parseYMD(v.until)) + ".\nSampaikan kodenya ke musyrif/ah.");
+      } catch (err) { b.disabled = false; showToast({ msg: err.message, isErr: true, ms: 6000 }); }
+    }
+  });
+
+  // membatalkan pesanan; jatah musyrif dikembalikan dulu ke Dashboard PNDI
+  async function voidIt(it) {
+    if (Store.tipeOf(it) === "musyrif" && it.ref) {
+      if (tapBusy) return false;
+      tapBusy = true;
+      try { await Pndi.batal(it.ref); } catch (err) {
+        showToast({ msg: "Belum dibatalkan. " + err.message, isErr: true, ms: 6000 });
+        return false;
+      } finally { tapBusy = false; }
+    }
+    Store.voidItem(it.id);
+    return true;
+  }
+  function restoreIt(it) {
+    if (Store.tipeOf(it) === "musyrif") { showToast({ msg: "Jatahnya sudah dikembalikan. Catat ulang lewat tombol Jatah.", isErr: true }); return; }
+    if (Store.tipeOf(it) === "fitri" && PG.fitriUsed(it.created_at).length >= M.PROGRAM.FITRI_PER_PEKAN) {
+      showToast({ msg: "Jatah Fitri di pekan itu sudah dipakai.", isErr: true });
+      return;
+    }
+    Store.restoreItem(it.id);
+  }
 
   // ---------------------------------------------------------------
   // Jam real-time
@@ -255,6 +439,7 @@
   // ---------------------------------------------------------------
   function showEvents() {
     currentId = null;
+    setProg(null);
     Store.setActiveId(null);
     releaseWake();
     hideToast();
@@ -426,7 +611,9 @@
   function openEvent(id) {
     const ev = Store.getEvent(id);
     if (!ev) return;
+    if (currentId !== id) setProg(null);
     currentId = id;
+    renderPayToggle();
     Store.setActiveId(id);
     lastCups = lastRev = null;
     el.viewEvents.classList.add("hidden");
@@ -466,13 +653,13 @@
     lastCups = s.cups;
     lastRev = s.revenue;
     el.paySum.innerHTML =
-      '<span class="ps">Cash ' + U.rupiah(s.byPay.cash.revenue) + '</span>' +
-      '<span class="ps">QRIS ' + U.rupiah(s.byPay.qris.revenue) + '</span>' +
+      M.PAYMENTS.filter((p) => p.id !== "gratis" && (!p.kinds || s.byPay[p.id].cups)).map((p) => '<span class="ps">' + U.esc(p.short || p.label) + " " + U.rupiah(s.byPay[p.id].revenue) + "</span>").join("") +
+      (s.free ? '<span class="ps">Gratis ' + s.free + " cup</span>" : "") +
       (s.disc.cups ? '<span class="ps ps-disc">Potongan -' + U.rupiah(s.disc.amount) + " (" + s.disc.cups + " cup)</span>" : "");
 
     // angka di tiap tile
     el.menuGrid.querySelectorAll(".tile").forEach((tile) => {
-      const m = s.byMenu[tile.dataset.id];
+      const m = s.tiles[tile.dataset.id];
       const cnt = tile.querySelector("[data-count]");
       cnt.textContent = m ? m.cups : 0;
       cnt.classList.toggle("zero", !m);
@@ -501,7 +688,7 @@
     tile.classList.add("flash");
   }
 
-  el.menuGrid.addEventListener("click", (e) => {
+  el.menuGrid.addEventListener("click", async (e) => {
     const btn = e.target.closest("[data-act]");
     if (!btn || !currentId || isClosed()) return;
     const tile = btn.closest(".tile");
@@ -511,6 +698,7 @@
 
     if (btn.dataset.act === "add") {
       const size = btn.dataset.size === "L" ? "L" : "R";
+      if (prog) { await tapProg(tile, menu, size, unitTxt(size)); return; }
       const used = promo;
       const it = Store.addItem(currentId, menu, size, payMode, used);
       flashTile(tile);
@@ -523,19 +711,47 @@
       });
       if (Store.saveFailed()) showToast({ msg: "Penyimpanan HP penuh! Segera unduh PDF / sambungkan cloud.", isErr: true, ms: 8000 });
     } else if (btn.dataset.act === "minus") {
-      const it = Store.voidLastOf(currentId, menu.id);
+      const it = Store.lastOf(currentId, menu.id);
       if (it) {
+        if (!(await voidIt(it))) return;
         vibrate(30);
         showToast({
           msg: "−1 " + menu.name + unitTxt(it.size),
           sub: "Pesanan jam " + U.fmtTime(it.created_at) + " dibatalkan",
-          undo: { label: "Kembalikan", fn: () => Store.restoreItem(it.id) },
+          undo: it.ref ? null : { label: "Kembalikan", fn: () => restoreIt(it) },
         });
       } else {
         showToast({ msg: menu.name + " belum ada pesanan.", ms: 2000 });
       }
     }
   });
+
+  // tap menu saat mode jatah/marketing aktif
+  async function tapProg(tile, menu, size, unit) {
+    if (tapBusy) return;
+    const p = prog, sess = currentId;
+    const no = PG.reject(p.tipe, menu.id, size) || (p.tipe === "fitri" && !PG.fitriLeft() ? "Jatah Fitri pekan ini sudah dipakai." : "");
+    if (no) { showToast({ msg: no, isErr: true }); return; }
+    let ref = null;
+    if (p.take) {
+      tapBusy = true;
+      showToast({ msg: "Mencatat ke Dashboard PNDI…", ms: 20000 });
+      try { ref = await p.take(); } catch (err) {
+        showToast({ msg: "Belum dicatat. " + err.message, isErr: true, ms: 6000 });
+        return;
+      } finally { tapBusy = false; }
+    }
+    const it = Store.addItem(sess, menu, size, payMode, null, Object.assign({}, p, { ref }));
+    flashTile(tile);
+    vibrate(18);
+    if (prog === p) { p.left -= 1; setProg(p.left > 0 ? p : null); }
+    showToast({
+      msg: "+1 " + menu.name + unit + " · " + PLABEL[p.tipe],
+      sub: p.penerima + " · " + (it.price ? U.rupiah(it.price) + " " + PAY_LABEL[Store.payOf(it)] : "gratis"),
+      undo: { label: "Batal", fn: () => { voidIt(it); vibrate(30); } },
+    });
+    if (Store.saveFailed()) showToast({ msg: "Penyimpanan HP penuh! Segera unduh PDF / sambungkan cloud.", isErr: true, ms: 8000 });
+  }
 
   el.btnReopen.addEventListener("click", () => {
     if (currentId) Store.updateEvent(currentId, { status: "active" });
@@ -562,7 +778,7 @@
     });
 
     const s = Store.stats(currentId);
-    summaryEl.textContent = s.cups + " cup aktif" + (s.voidedCount ? " · " + s.voidedCount + " dibatalkan" : "");
+    summaryEl.textContent = s.cups + " cup terjual" + (s.free ? " · " + s.free + " gratis" : "") + (s.voidedCount ? " · " + s.voidedCount + " dibatalkan" : "");
 
     let view = rows.filter((r) => showVoided || !r.it.voided).reverse();
     const total = view.length;
@@ -577,13 +793,14 @@
           ? '<button type="button" class="h-btn restore" data-h="restore" data-id="' + it.id + '">Pulihkan</button>'
           : '<button type="button" class="h-btn" data-h="void" data-id="' + it.id + '">Hapus</button>';
         const pk = Store.payOf(it);
-        const chip = closed || it.voided
+        const ty = Store.tipeOf(it);
+        const chip = closed || it.voided || Store.isFree(it)
           ? '<span class="pay-chip ' + pk + '">' + PAY_LABEL[pk] + "</span>"
           : '<button type="button" class="pay-chip ' + pk + '" data-h="pay" data-id="' + it.id + '" aria-label="Ganti metode pembayaran">' + PAY_LABEL[pk] + "</button>";
         const dd = Store.discOf(it);
         const hasD = dd.pct > 0 || dd.amount > 0;
-        const dlabel = hasD ? (dd.label || "Diskon " + dd.pct + "%") : "+ Promo";
-        const dchip = closed || it.voided
+        const dlabel = ty !== "jual" ? PLABEL[ty] + (it.penerima && ty !== "fitri" ? ": " + it.penerima : "") : hasD ? (dd.label || "Diskon " + dd.pct + "%") : "+ Promo";
+        const dchip = closed || it.voided || ty !== "jual"
           ? (hasD ? '<span class="disc-chip on">' + U.esc(dlabel) + "</span>" : "")
           : '<button type="button" class="disc-chip' + (hasD ? " on" : "") + '" data-h="disc" data-id="' + it.id + '" aria-label="Ganti potongan">' + U.esc(dlabel) + "</button>";
         return (
@@ -615,7 +832,9 @@
   function histClick(e) {
     const b = e.target.closest("[data-h]");
     if (!b) return;
-    if (b.dataset.h === "void") Store.voidItem(b.dataset.id);
+    const row = Store.itemsOf(currentId).find((x) => x.id === b.dataset.id);
+    if (!row) return;
+    if (b.dataset.h === "void") voidIt(row);
     else if (b.dataset.h === "pay") Store.togglePayment(b.dataset.id);
     else if (b.dataset.h === "disc") {
       // putar: Tanpa promo -> promo 1 -> promo 2 ... -> Tanpa promo (potongan kustom -> Tanpa promo)
@@ -628,7 +847,7 @@
       else if (idx >= 0 && idx + 1 < PROMOS.length) next = PROMOS[idx + 1];
       Store.setDiscount(b.dataset.id, next);
     }
-    else Store.restoreItem(b.dataset.id);
+    else restoreIt(row);
   }
 
   el.btnHistory.addEventListener("click", () => { renderHistory(); openModal(el.modalHistory); });
@@ -649,7 +868,7 @@
     el.rekapEvent.textContent = M.kindLabel(M.kindOf(ev)) + " · " + ev.name + " · " + U.fmtDateLong(U.parseYMD(ev.event_date));
     el.rkCups.textContent = s.cups;
     el.rkRev.textContent = U.rupiah(s.revenue);
-    el.rkPay.innerHTML = ["cash", "qris"].map((k) =>
+    el.rkPay.innerHTML = M.PAYMENTS.filter((p) => p.id !== "gratis" && (!p.kinds || s.byPay[p.id].cups)).map((p) => p.id).map((k) =>
       '<div class="rk-pay ' + k + '"><span>' + PAY_LABEL[k].toUpperCase() + "</span><b>" + U.rupiah(s.byPay[k].revenue) + "</b><small>" + s.byPay[k].cups + " cup</small></div>"
     ).join("");
     if (s.disc.cups) {
@@ -661,6 +880,10 @@
       el.rkDisc.classList.add("hidden");
       el.rkDisc.innerHTML = "";
     }
+    const pr = Object.values(s.prog);
+    $("rkProg").classList.toggle("hidden", !pr.length);
+    $("rkProg").innerHTML = pr.length ? "<b>Jatah &amp; cup gratis</b>" + pr.map((g) => "<small>" + PLABEL[g.tipe] + ": " + g.cups + " cup" +
+      (g.tipe === "fams" ? ", dibayar " + U.rupiah(g.paid) + " (sudah masuk omset)" : ", senilai " + U.rupiah(g.nilai)) + "</small>").join("") : "";
     el.rkMeta.textContent = s.first
       ? "Order pertama " + U.fmtTime(s.first) + " · terakhir " + U.fmtTime(s.last) + " · Regular " + s.regular + " / Large " + s.large
       : "Belum ada pesanan.";

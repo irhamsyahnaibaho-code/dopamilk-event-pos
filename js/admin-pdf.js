@@ -54,13 +54,16 @@
     tbl({
       head: [["Pos", "Nilai", "Keterangan"]],
       body: [
-        ["Cup / botol terjual", n0(T.cups), "Cash " + rp(R.byPay.cash.omzet) + " · QRIS " + rp(R.byPay.qris.omzet)],
+        ["Cup / botol terjual", n0(T.cups), R.payText(rp)],
         ["Omzet", rp(T.omzet), T.disc ? "sudah dipotong promo " + rp(T.disc) : "harga jual tercatat di kasir"],
         ["HPP", "- " + rp(T.hpp), T.omzet ? pct(T.hpp / T.omzet) + " dari omzet (rata-rata harga beli bulan ini + buffer susut)" : ""],
         ["Margin kotor", rp(T.margin), T.omzet ? pct(T.margin / T.omzet) : ""],
         ["Bagi hasil investor", "- " + rp(R.investor), S.bagi_hasil_pct + "% × omzet cup asli " + rp(R.byCat.cup.omzet)],
         ["Pool manajer", "- " + rp(R.pool), S.pool_pct + "% × total omzet · " + rp(R.poolPerManajer) + " per manajer (" + S.jumlah_manajer + " orang)"],
-        ["Laba operasional", rp(R.labaOp), "margin - investor - pool"],
+        ["Beban marketing", "- " + rp(R.bebanMarketing), n0(R.free.marketing.cups) + " cup gratis (HPP " + rp(R.free.marketing.hpp) + ") + biaya " + rp(R.kasMarketing)],
+        ["Reward musyrif", "- " + rp(R.free.musyrif.hpp), n0(R.free.musyrif.cups) + " cup gratis, sebesar HPP"],
+        ["Jatah Fitri", "- " + rp(R.free.fitri.hpp), n0(R.free.fitri.cups) + " cup gratis, sebesar HPP"],
+        ["Laba operasional", rp(R.labaOp), "margin - investor - pool - beban di atas"],
         ["Biaya tetap", "- " + rp(S.biaya_tetap), "sewa, gaji pokok, utilitas"],
       ],
       foot: [["LABA BERSIH USAHA", rp(R.labaBersih), R.labaBersih < 0 ? "rugi" : "untung"]],

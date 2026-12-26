@@ -166,6 +166,24 @@
   // ---------- Potongan di layar kasir ----------
   const PROMOS = [{ id: "v10", label: "Voucher 10%", percent: 10 }];
 
+  // ---------- Metode pembayaran ----------
+  // kinds: hanya muncul di jenis sesi itu. "gratis" otomatis untuk cup jatah/marketing.
+  const PAYMENTS = [
+    { id: "cash", label: "Cash" },
+    { id: "qris", label: "QRIS" },
+    { id: "shopee", label: "ShopeeFood", short: "Shopee", kinds: ["outlet"] },
+    { id: "gofood", label: "GoFood", kinds: ["outlet"] },
+    { id: "gratis", label: "Gratis", kinds: [] },
+  ];
+
+  // ---------- Program jatah & cup gratis ----------
+  const PROGRAM = {
+    FITRI_PER_PEKAN: 1,
+    FAMS: ["Irham", "Hanif", "Apis", "Anye", "Fitri", "Tania"],
+    FAMS_HARGA: 6000,
+    LABEL: { fitri: "Jatah Fitri", fams: "Dopa Fams", musyrif: "Reward musyrif", marketing: "Marketing" },
+  };
+
   // ---------- Parameter keuangan bawaan (bisa diubah di Admin > Pengaturan) ----------
   const FINANCE_DEFAULTS = {
     modal_investor: 5000000,   // modal investor (Rp)
@@ -222,11 +240,13 @@
     return "event";
   }
   function kindOf(ev) { return (ev && ev.kind) || "event"; }
+  const payLabel = (id) => (PAYMENTS.find((p) => p.id === id) || PAYMENTS[0]).label;
+  const paysFor = (kind) => PAYMENTS.filter((p) => !p.kinds || p.kinds.includes(kind));
   const kindLabel = (k) => (KINDS.find((x) => x.id === k) || KINDS[0]).label;
   const tierLabel = (t) => (TIERS.find((x) => x.id === t) || { label: t }).label;
 
   window.DOPA_MASTER = {
-    MATERIALS, MAT, RECIPES, GROUPS, PRODUCTS, PROD, PRICES, TIERS, KINDS, LOCATIONS, PROMOS, FINANCE_DEFAULTS, STOCK_KEYS,
+    MATERIALS, MAT, RECIPES, GROUPS, PRODUCTS, PROD, PRICES, TIERS, KINDS, LOCATIONS, PROMOS, PAYMENTS, PROGRAM, payLabel, paysFor, FINANCE_DEFAULTS, STOCK_KEYS,
     priceOf, menuFor, recipeId, recipeOf, sizeLabel, tierOf, kindOf, kindLabel, tierLabel,
   };
 })();

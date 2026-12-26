@@ -29,6 +29,7 @@
       <button type="button" class="tab active" data-tab="ringkasan" role="tab">Ringkasan</button>
       <button type="button" class="tab" data-tab="stok" role="tab">Stok</button>
       <button type="button" class="tab" data-tab="belanja" role="tab">Belanja</button>
+      <button type="button" class="tab" data-tab="program" role="tab">Program</button>
       <button type="button" class="tab" data-tab="hpp" role="tab">HPP</button>
       <button type="button" class="tab" data-tab="pengaturan" role="tab">Pengaturan</button>
     </nav>
@@ -122,6 +123,33 @@
       </div>
     </section>
 
+    <!-- ===== Program: jatah, reward, marketing ===== -->
+    <section id="tab-program" class="tabpane hidden">
+      <div class="month-bar">
+        <button type="button" class="icon-btn mnav" data-mnav="-1" aria-label="Bulan sebelumnya">&#8249;</button>
+        <div class="month-label" data-month-label></div>
+        <button type="button" class="icon-btn mnav" data-mnav="1" aria-label="Bulan berikutnya">&#8250;</button>
+      </div>
+      <div id="progKpis" class="kpis"></div>
+      <div class="adm-grid">
+        <div class="panel">
+          <h3>Catat biaya marketing</h3>
+          <p class="muted">Untuk biaya berupa uang: iklan, endorse, cetak. Cup gratis dicatat di kasir lewat tombol Jatah.</p>
+          <form id="expForm" class="buy-form" autocomplete="off">
+            <label class="field"><span>Tanggal</span><input id="expDate" type="date" required></label>
+            <label class="field"><span>Untuk apa</span><input id="expName" type="text" maxlength="80" required placeholder="mis. Endorse @kulinerjogja"></label>
+            <label class="field"><span>Jumlah (Rp)</span><input id="expAmt" type="number" min="1" step="1" inputmode="numeric" required></label>
+            <label class="field"><span>Catatan (opsional)</span><input id="expNote" type="text" maxlength="100"></label>
+            <button type="submit" class="btn btn-primary btn-big">Simpan biaya</button>
+          </form>
+        </div>
+        <div class="panel"><h3>Biaya marketing bulan ini</h3><ul id="expList" class="buy-list"></ul></div>
+        <div class="panel"><h3>Dopa Fams per orang</h3><div id="famsTable"></div></div>
+        <div class="panel"><h3>Jatah Fitri</h3><div id="fitriTable"></div></div>
+        <div class="panel panel-wide"><h3>Cup gratis: musyrif &amp; marketing</h3><div id="freeTable"></div></div>
+      </div>
+    </section>
+
     <!-- ===== HPP ===== -->
     <section id="tab-hpp" class="tabpane hidden">
       <div class="month-bar">
@@ -191,6 +219,7 @@
   <script src="js/util.js"></script>
   <script src="js/store.js"></script>
   <script src="js/cloud.js"></script>
+  <script src="js/program.js"></script>
   <script src="js/finance.js"></script>
   <script src="js/admin-pdf.js"></script>
   <script src="js/admin.js"></script>

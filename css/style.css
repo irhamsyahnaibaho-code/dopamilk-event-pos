@@ -542,3 +542,65 @@ select:focus, input[type="number"]:focus, input[type="month"]:focus { border-col
 .promo-sheet .promo-chip .lbl-l { display: inline; }
 .promo-sheet .promo-chip .lbl-s { display: none; }
 .promo-sheet .promo-chip.promo-sticky { font-size: .88rem; white-space: normal; }
+
+
+/* =====================================================================
+   PEMBAYARAN OUTLET (ShopeeFood / GoFood), JATAH & CUP GRATIS
+   ===================================================================== */
+:root { --shopee: #d64a20; --gofood: #00803c; --prog: #7a2e8e; }
+.pay-btn[data-pay="shopee"].active { background: var(--shopee); border-color: var(--shopee); color: #fff; }
+.pay-btn[data-pay="gofood"].active { background: var(--gofood); border-color: var(--gofood); color: #fff; }
+.pay-chip.shopee, .rk-pay.shopee { background: var(--shopee); }
+.pay-chip.gofood, .rk-pay.gofood { background: var(--gofood); }
+.pay-chip.gratis { background: var(--prog); }
+.bb-top { grid-template-columns: minmax(0, 1fr); }
+.pay-toggle.pay-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.pay-4 .pay-btn { font-size: .9rem; letter-spacing: 0; padding: 0 2px; }
+.pay-4 .pay-btn.active::before { content: none; }
+.side .pay-toggle.pay-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.side .pay-4 .pay-btn { min-height: 42px; }
+.bottombar .bb-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1.25fr); gap: 6px; }
+.bb-row .promo-btn { max-width: none; min-width: 0; padding: 0 6px; }
+.prog-btn { border: 2px dashed var(--prog); background: #fff; color: var(--prog); border-radius: 12px; min-height: 44px; font-weight: 800; font-size: .92rem; }
+/* panel samping: isi tidak boleh melebihi lebar panel */
+.side > *, .side-pay > * { min-width: 0; }
+.side-pay { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.side .promo-wrap { flex-wrap: wrap; }
+
+.mode-bar { position: sticky; top: calc(var(--top-h) + 6px); z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--prog); color: #fff; border-radius: 14px; padding: 9px 12px; margin-bottom: 10px; }
+.mode-bar b { display: block; font-family: var(--font-head); font-size: 1.05rem; }
+.mode-bar small { display: block; font-weight: 700; }
+.mode-bar button { border: 2px solid #fff; background: transparent; color: #fff; border-radius: 10px; min-height: 40px; padding: 0 14px; font-weight: 800; flex: none; }
+.mode-bar.hidden { display: none; }
+body.mode-reg .btn-large:not(.btn-one) { opacity: .35; }
+
+.seg-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.seg-4 .seg-btn { font-size: .85rem; padding: 0 2px; }
+.prog-body { display: grid; gap: 12px; }
+.prog-body p { margin: 0; }
+.prog-body h3 { margin: 12px 0 6px; font-family: var(--font-head); color: var(--blue); }
+.prog-body input[type="text"] { width: 100%; border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px; background: #fff; min-height: 48px; font: inherit; color: var(--ink); }
+.prog-status { background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px; font-weight: 700; }
+.prog-status.ok { border-color: var(--green); }
+.prog-status.no { border-color: var(--red); }
+.prog-qty { max-width: 150px; }
+.fams-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 8px; }
+.fams-btn { border: 2px solid var(--line); background: #fff; color: var(--ink); border-radius: 12px; min-height: 58px; padding: 6px; }
+.fams-btn b, .fams-btn small { display: block; }
+.fams-btn small { color: var(--muted); font-weight: 700; }
+.fams-btn:active { border-color: var(--prog); }
+.ms-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+.ms-row small { display: block; color: var(--muted); font-weight: 700; }
+.ms-n { font-weight: 800; color: var(--prog); white-space: nowrap; }
+.ms-act { grid-column: 1 / -1; display: flex; gap: 8px; }
+.ms-act .btn { flex: 1; min-height: 44px; padding: 6px 10px; font-size: .92rem; }
+.prog-body .btn-block { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.prog-body button:disabled { opacity: .5; }
+.rekap-prog { background: #f6ebf9; border: 2px solid var(--prog); border-radius: 14px; padding: 8px 12px; font-size: .9rem; color: #4c1a59; }
+.rekap-prog small { display: block; font-weight: 700; }
+@media (max-width: 599px) {
+  .pay-4 .pay-btn { font-size: .85rem; }
+  .bb-row .btn, .bb-row .promo-btn { font-size: .85rem; padding: 4px; }
+  #btnHistory { padding-left: 4px; padding-right: 4px; }
+  .rk-long { display: none; }
+}

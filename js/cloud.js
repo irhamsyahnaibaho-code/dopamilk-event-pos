@@ -18,8 +18,9 @@
     { kind: "purchase", table: "purchases", team: true },
     { kind: "adjust", table: "stock_adjustments", team: true },
     { kind: "setting", table: "settings", team: true, pushAdmin: true },
+    { kind: "expense", table: "expenses", team: true }, // beban marketing
   ];
-  const UNSYNCED_KEY = { event: "events", item: "items", purchase: "purchase", adjust: "adjust", setting: "setting" };
+  const UNSYNCED_KEY = { event: "events", item: "items", purchase: "purchase", adjust: "adjust", setting: "setting", expense: "expense" };
   let isAdmin = false;
   try { isAdmin = localStorage.getItem(LS_ADMIN) === "1"; } catch (e) {}
   const PAGE = 1000;
@@ -150,6 +151,8 @@
       if (r.discount_pct == null) r.discount_pct = 0;
       if (r.discount_amount == null) r.discount_amount = 0;
       if (r.discount_label === undefined) r.discount_label = null;
+      if (!r.tipe) r.tipe = "jual";
+      ["penerima", "catatan", "ref"].forEach((k) => { if (r[k] === undefined) r[k] = null; });
     }
     return r;
   };
@@ -252,7 +255,9 @@
         channel.on("postgres_changes", { event: "*", schema: "public", table: t.table }, (p) => p.new && p.new.id && Store.mergeRemote(t.kind, p.new));
       });
     }
+    const mine = channel;
     channel.subscribe((status) => {
+        if (channel !== mine) return; // sambungan ini sudah diganti atau ditutup sengaja
         if (status === "SUBSCRIBED") { rtStatus = "live"; notify(); pull(); return; } // kejar yang terlewat saat koneksi putus
         rtStatus = "off";
         notify();
@@ -267,8 +272,9 @@
 
   function stopRealtime() {
     clearTimeout(rtRetry);
-    if (sb && channel) { try { sb.removeChannel(channel); } catch (e) {} }
-    channel = null;
+    const old = channel;
+    channel = null; // dikosongkan dulu supaya penutupan tidak memanggil dirinya sendiri terus-menerus
+    if (sb && old) { try { sb.removeChannel(old); } catch (e) {} }
     rtStatus = "off";
   }
 

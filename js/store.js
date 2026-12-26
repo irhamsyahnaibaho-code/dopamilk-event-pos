@@ -10,7 +10,7 @@
   const U = window.DopaUtil;
   const K = { events: "dopa.events.v1", items: "dopa.items.v1", active: "dopa.active.v1" };
   // Data admin (belanja, hitung stok, pengaturan) - disimpan & disinkron dengan cara yang sama
-  const EXTRA = { purchase: "dopa.purchases.v1", adjust: "dopa.adjust.v1", setting: "dopa.settings.v1" };
+  const EXTRA = { purchase: "dopa.purchases.v1", adjust: "dopa.adjust.v1", setting: "dopa.settings.v1", expense: "dopa.expenses.v1" };
 
   function load(key) {
     try {
@@ -127,8 +127,14 @@
       .sort((a, b) => t(a.created_at) - t(b.created_at) || (a.id < b.id ? -1 : 1));
   }
 
-  // metode pembayaran: "cash" | "qris" (data lama tanpa kolom ini dianggap cash)
-  const payOf = (it) => (it && it.payment === "qris" ? "qris" : "cash");
+  // metode pembayaran: lihat PAYMENTS di master.js (data lama tanpa kolom ini dianggap cash)
+  const PAYS = window.DOPA_MASTER.PAYMENTS.map((p) => p.id);
+  const payOk = (p) => (PAYS.includes(p) ? p : "cash");
+  const payOf = (it) => payOk(it && it.payment);
+  // jenis pencatatan: jual | fitri | fams | musyrif | marketing
+  const tipeOf = (it) => (it && it.tipe) || "jual";
+  // cup gratis: memotong stok, tapi bukan cup terjual dan bukan omset
+  const isFree = (it) => ["fitri", "musyrif", "marketing"].includes(tipeOf(it));
 
   // potongan/promo per cup. price = harga yang DIBAYAR (sudah dipotong);
   // harga normal = price + discount_amount.
@@ -145,10 +151,13 @@
   }
 
   // menu: item dari DOPA_MASTER.menuFor(tier) (sudah berisi price & large) ;
-  // size: "R" | "L" ; payment: "cash" | "qris" ; promo: { label, percent } atau kosong
-  function addItem(eventId, menu, size, payment, promo) {
+  // size: "R" | "L" ; promo: { label, percent } atau kosong ;
+  // prog: { tipe, penerima, catatan, ref, harga } untuk jatah/marketing (menggantikan promo)
+  function addItem(eventId, menu, size, payment, promo, prog) {
     const gross = size === "L" && menu.large != null ? menu.large : menu.price;
-    const d = applyDiscount(gross, promo);
+    const d = prog
+      ? { pct: 0, amount: Math.max(0, gross - prog.harga), price: Math.min(gross, prog.harga), label: window.DOPA_MASTER.PROGRAM.LABEL[prog.tipe] }
+      : applyDiscount(gross, promo);
     const now = U.nowISO();
     const it = {
       id: U.uid(),
@@ -157,7 +166,11 @@
       menu_name: menu.name,
       size: size === "L" ? "L" : "R",
       price: d.price,
-      payment: payment === "qris" ? "qris" : "cash",
+      payment: prog && !d.price ? "gratis" : payOk(payment),
+      tipe: prog ? prog.tipe : "jual",
+      penerima: (prog && prog.penerima) || null,
+      catatan: (prog && prog.catatan) || null,
+      ref: (prog && prog.ref) || null,
       discount_pct: d.pct,
       discount_amount: d.amount,
       discount_label: d.label,
@@ -186,8 +199,8 @@
 
   function setPayment(id, payment) {
     const it = items.find((i) => i.id === id);
-    const pay = payment === "qris" ? "qris" : "cash";
-    if (!it || payOf(it) === pay) return it || null;
+    const pay = payOk(payment);
+    if (!it || isFree(it) || payOf(it) === pay) return it || null;
     it.payment = pay;
     it.updated_at = U.nowISO();
     it._dirty = true;
@@ -198,7 +211,7 @@
   // ganti/hapus potongan sebuah baris (dari Riwayat). promo kosong = tanpa potongan
   function setDiscount(id, promo) {
     const it = items.find((i) => i.id === id);
-    if (!it) return null;
+    if (!it || tipeOf(it) !== "jual") return it || null;
     const cur = discOf(it);
     const gross = it.price + cur.amount;
     const d = applyDiscount(gross, promo);
@@ -213,36 +226,54 @@
     return it;
   }
 
+  // ketuk chip bayar di Riwayat: putar ke metode berikutnya yang berlaku di sesi itu
   const togglePayment = (id) => {
     const it = items.find((i) => i.id === id);
-    return it ? setPayment(id, payOf(it) === "cash" ? "qris" : "cash") : null;
+    if (!it) return null;
+    const M = window.DOPA_MASTER;
+    const ids = M.paysFor(M.kindOf(getEvent(it.event_id))).map((p) => p.id);
+    return setPayment(id, ids[(ids.indexOf(payOf(it)) + 1) % ids.length]);
   };
 
   const voidItem = (id) => setVoided(id, true);
   const restoreItem = (id) => setVoided(id, false);
 
   // tombol "−" di tile: batalkan pesanan TERAKHIR dari menu itu
-  function voidLastOf(eventId, menuId) {
+  function lastOf(eventId, menuId) {
     const list = itemsOf(eventId).filter((i) => i.menu_id === menuId && !i.voided);
-    if (!list.length) return null;
-    return voidItem(list[list.length - 1].id);
+    return list.length ? list[list.length - 1] : null;
   }
 
   // ---------- Statistik ----------
   function stats(eventId) {
     const all = itemsOf(eventId);
     const byMenu = {};
-    const byPay = { cash: { cups: 0, revenue: 0 }, qris: { cups: 0, revenue: 0 } };
+    const byPay = {};
+    PAYS.forEach((p) => { byPay[p] = { cups: 0, revenue: 0 }; });
+    const tiles = {};            // semua cup per menu, termasuk gratis (angka di kartu menu)
+    const prog = {};             // per program: { cups, paid, nilai }
+    let free = 0;
     const disc = { cups: 0, amount: 0 };
     const byDisc = {};
     let cups = 0, revenue = 0, regular = 0, large = 0, voidedCount = 0;
     let first = null, last = null;
     all.forEach((i) => {
       if (i.voided) { voidedCount++; return; }
+      if (!first) first = i.created_at;
+      last = i.created_at;
+      const tl = tiles[i.menu_id] || (tiles[i.menu_id] = { cups: 0, r: 0, l: 0 });
+      tl.cups++;
+      if (i.size === "L") tl.l++; else tl.r++;
+      const ty = tipeOf(i);
+      const dd = discOf(i);
+      if (ty !== "jual") {
+        const g = prog[ty] || (prog[ty] = { tipe: ty, cups: 0, paid: 0, nilai: 0 });
+        g.cups++; g.paid += i.price; g.nilai += i.price + dd.amount;
+      }
+      if (isFree(i)) { free++; return; }
       cups++;
       revenue += i.price;
-      const dd = discOf(i);
-      if (dd.amount > 0 || dd.pct > 0) {
+      if (ty === "jual" && dd.amount > 0) {
         disc.cups++;
         disc.amount += dd.amount;
         const lb = dd.label || "Diskon " + dd.pct + "%";
@@ -254,14 +285,12 @@
       byPay[pk].cups++;
       byPay[pk].revenue += i.price;
       if (i.size === "L") large++; else regular++;
-      if (!first) first = i.created_at;
-      last = i.created_at;
       const m = byMenu[i.menu_id] || (byMenu[i.menu_id] = { id: i.menu_id, name: i.menu_name, r: 0, l: 0, cups: 0, revenue: 0 });
       if (i.size === "L") m.l++; else m.r++;
       m.cups++;
       m.revenue += i.price;
     });
-    return { cups, revenue, gross: revenue + disc.amount, disc, byDisc, regular, large, voidedCount, first, last, byMenu, byPay, total: all.length };
+    return { cups, revenue, gross: revenue + disc.amount, disc, byDisc, regular, large, voidedCount, first, last, byMenu, byPay, tiles, prog, free, total: all.length };
   }
 
   // ---------- Dipakai cloud.js ----------
@@ -285,11 +314,13 @@
       if (!r.kind) r.kind = "event";
       if (!r.tier) r.tier = "event";
     }
-    ["qty", "total"].forEach((k) => { if (r[k] != null) r[k] = Number(r[k]); });
+    if (r.exp_date) r.exp_date = String(r.exp_date).slice(0, 10);
+    ["qty", "total", "amount"].forEach((k) => { if (r[k] != null) r[k] = Number(r[k]); });
     if (r.menu_id !== undefined) { // baris pesanan: isi nilai bawaan untuk data lama
       if (r.discount_pct == null) r.discount_pct = 0;
       if (r.discount_amount == null) r.discount_amount = 0;
       if (r.discount_label === undefined) r.discount_label = null;
+      if (!r.tipe) r.tipe = "jual";
     }
     r._dirty = false;
     return r;
@@ -364,7 +395,7 @@
   window.DopaStore = {
     onChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     listEvents, getEvent, createEvent, updateEvent, deleteEvent,
-    itemsOf, addItem, voidItem, restoreItem, voidLastOf, stats, payOf, discOf, setPayment, togglePayment, setDiscount,
+    itemsOf, addItem, voidItem, restoreItem, lastOf, stats, payOf, tipeOf, isFree, discOf, setPayment, togglePayment, setDiscount,
     unsynced, pendingCount, mergeRemote, mergeRemoteMany, applyPushResult,
     getActiveId, setActiveId,
     listOf, putRow, removeRow, getSetting, setSetting, allItems, allEvents,

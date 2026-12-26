@@ -92,14 +92,19 @@
     const R = {
       ym, label: monthLabel(ym), settings: S, prices: pt,
       total: blank(), byKind: {}, byLoc: {}, byCat: { cup: blank(), salman: blank(), liter: blank(), lain: blank() },
-      byMenu: {}, byPay: { cash: blank(), qris: blank() }, byDay: {}, unknown: 0,
+      byMenu: {}, byPay: Object.fromEntries(M.PAYMENTS.map((p) => [p.id, blank()])), byDay: {}, unknown: 0,
+      // cup gratis: bukan penjualan, HPP-nya jadi beban. fams: tetap penjualan (harga khusus)
+      free: { fitri: { cups: 0, hpp: 0 }, musyrif: { cups: 0, hpp: 0 }, marketing: { cups: 0, hpp: 0 } }, fams: blank(),
     };
     sales().forEach((s) => {
       if (s.ts < start || s.ts >= end) return;
       const it = s.it;
       const hpp = s.rec ? cost(s.rid, s.rec) : 0;
       if (!s.rec) R.unknown++;
-      const x = { omzet: Number(it.price) || 0, hpp, disc: Number(it.discount_amount) || 0 };
+      const ty = Store.tipeOf(it);
+      if (Store.isFree(it)) { R.free[ty].cups++; R.free[ty].hpp += hpp; return; }
+      const x = { omzet: Number(it.price) || 0, hpp, disc: ty === "jual" ? Number(it.discount_amount) || 0 : 0 };
+      if (ty === "fams") add(R.fams, x);
       add(R.total, x);
       const kind = M.kindOf(s.ev);
       add(R.byKind[kind] || (R.byKind[kind] = blank()), x);
@@ -109,7 +114,7 @@
       add(R.byCat[s.rec ? s.rec.cat : "lain"], x);
       const mk = s.rid;
       add(R.byMenu[mk] || (R.byMenu[mk] = Object.assign(blank(), { name: it.menu_name, size: M.sizeLabel(it), cat: s.rec ? s.rec.cat : "lain", unit: hpp })), x);
-      add(R.byPay[it.payment === "qris" ? "qris" : "cash"], x);
+      add(R.byPay[Store.payOf(it)], x);
       const dk = ymdOf(s.ts);
       add(R.byDay[dk] || (R.byDay[dk] = blank()), x);
     });
@@ -118,7 +123,11 @@
     R.investor = (S.bagi_hasil_pct / 100) * R.byCat.cup.omzet;
     R.pool = (S.pool_pct / 100) * T.omzet;
     R.poolPerManajer = S.jumlah_manajer > 0 ? R.pool / S.jumlah_manajer : 0;
-    R.labaOp = T.margin - R.investor - R.pool;
+    R.kasMarketing = Store.listOf("expense").filter((e) => { const d = M_ymdTime(e.exp_date); return d >= start && d < end; }).reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    R.bebanMarketing = R.free.marketing.hpp + R.kasMarketing;
+    R.beban = R.bebanMarketing + R.free.fitri.hpp + R.free.musyrif.hpp;
+    R.payText = (rp) => M.PAYMENTS.filter((p) => p.id !== "gratis" && (!p.kinds || R.byPay[p.id].cups)).map((p) => p.label + " " + rp(R.byPay[p.id].omzet)).join(" · ");
+    R.labaOp = T.margin - R.investor - R.pool - R.beban;
     R.labaBersih = R.labaOp - S.biaya_tetap;
     // hari berjalan (bulan ini = sampai hari ini)
     const now = Date.now();

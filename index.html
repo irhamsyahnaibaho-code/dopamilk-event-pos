@@ -97,6 +97,10 @@
         <span>Sesi ini sudah ditutup (hanya bisa dilihat).</span>
         <button id="btnReopen" class="btn btn-small" type="button">Buka kembali</button>
       </div>
+      <div id="modeBar" class="mode-bar hidden" role="status">
+        <div><b id="modeTitle"></b><small id="modeSub"></small></div>
+        <button type="button" id="btnModeOff">Batal</button>
+      </div>
       <div id="menuGrid"></div>
       <div class="spacer"></div>
     </div>
@@ -110,10 +114,9 @@
       <div class="side-pay">
         <div class="muted side-pay-label">Tap berikutnya dicatat sebagai:</div>
         <div class="pay-toggle" role="group" aria-label="Metode pembayaran untuk tap berikutnya">
-          <button type="button" class="pay-btn" data-pay="cash">Cash</button>
-          <button type="button" class="pay-btn" data-pay="qris">QRIS</button>
         </div>
         <div class="promo-wrap" data-promo-root role="group" aria-label="Potongan untuk tap berikutnya"></div>
+        <button type="button" class="prog-btn" data-open-prog aria-haspopup="dialog">Jatah &amp; cup gratis</button>
       </div>
       <label class="check"><input type="checkbox" id="chkSideVoided"> <span>Tampilkan yang dibatalkan</span></label>
       <ul id="sideList" class="hist-list"></ul>
@@ -127,14 +130,13 @@
   <footer id="bottomBar" class="bottombar hidden">
     <div class="bb-top">
       <div class="pay-toggle" role="group" aria-label="Metode pembayaran untuk tap berikutnya">
-        <button type="button" class="pay-btn" data-pay="cash">Cash</button>
-        <button type="button" class="pay-btn" data-pay="qris">QRIS</button>
       </div>
-      <button type="button" id="btnPromo" class="promo-btn" aria-haspopup="dialog">Promo</button>
     </div>
     <div class="bb-row">
+      <button type="button" id="btnPromo" class="promo-btn" aria-haspopup="dialog">Promo</button>
+      <button type="button" class="promo-btn prog-btn" data-open-prog aria-haspopup="dialog">Jatah</button>
       <button id="btnHistory" class="btn btn-ghost" type="button">Riwayat <span id="histBadge" class="badge">0</span></button>
-      <button id="btnRekap" class="btn btn-primary" type="button">Rekap &amp; PDF</button>
+      <button id="btnRekap" class="btn btn-primary" type="button">Rekap<span class="rk-long"> &amp; PDF</span></button>
     </div>
   </footer>
 
@@ -148,6 +150,23 @@
         <button class="icon-btn" data-close aria-label="Tutup">&#10005;</button>
       </div>
       <div class="promo-wrap promo-sheet" data-promo-root role="group" aria-label="Potongan"></div>
+    </div>
+  </div>
+
+  <!-- ===== Jatah & cup gratis ===== -->
+  <div id="modalProg" class="modal hidden" role="dialog" aria-modal="true" aria-label="Jatah dan cup gratis">
+    <div class="sheet sheet-prog">
+      <div class="sheet-head">
+        <div><h2>Jatah &amp; cup gratis</h2><div class="muted">Pilih penerimanya, lalu tap menu seperti biasa.</div></div>
+        <button class="icon-btn" data-close aria-label="Tutup">&#10005;</button>
+      </div>
+      <div id="progTabs" class="seg seg-4" role="group" aria-label="Pilih program">
+        <button type="button" class="seg-btn" data-pt="fitri">Fitri</button>
+        <button type="button" class="seg-btn" data-pt="fams">Dopa Fams</button>
+        <button type="button" class="seg-btn" data-pt="musyrif">Musyrif</button>
+        <button type="button" class="seg-btn" data-pt="marketing">Marketing</button>
+      </div>
+      <div id="progBody" class="prog-body"></div>
     </div>
   </div>
 
@@ -182,6 +201,7 @@
       </div>
       <div id="rkPay" class="rekap-pay"></div>
       <div id="rkDisc" class="rekap-disc hidden"></div>
+      <div id="rkProg" class="rekap-prog hidden"></div>
       <div id="rkMeta" class="muted center"></div>
       <div class="table-wrap">
         <table class="rekap-table">
@@ -223,6 +243,8 @@
   <script src="js/util.js"></script>
   <script src="js/store.js"></script>
   <script src="js/cloud.js"></script>
+  <script src="js/program.js"></script>
+  <script src="js/pndi.js"></script>
   <script src="js/pdf.js"></script>
   <script src="js/app.js"></script>
 </body>

@@ -13,6 +13,11 @@ window.DOPA_CONFIG = {
   SUPABASE_URL: "https://lmanfilexprnrhdxbucn.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_C4pu8ZSQfwRZat_44oI79Q_LCTK78sk",
 
+  // Dashboard PNDI (database terpisah): dipakai untuk jatah gratis & voucher musyrif.
+  // Kunci publik, sama dengan yang ada di mitra.html.
+  PNDI_URL: "https://yrueytrwccntexeodjin.supabase.co",
+  PNDI_KEY: "sb_publishable_KpMduxEIEpJfG3pxqbUzuQ_XZub2pps",
+
   // Nama brand yang muncul di aplikasi & PDF
   BRAND: "Dopamilk",
 

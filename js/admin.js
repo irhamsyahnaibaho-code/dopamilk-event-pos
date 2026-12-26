@@ -91,7 +91,7 @@
   });
 
   // gerbang: login & peran. Tim: Stok & Belanja. Admin/owner: semua tab.
-  const TEAM_TABS = ["stok", "belanja"];
+  const TEAM_TABS = ["stok", "belanja", "program"];
   const allowed = (t) => Cloud.isAdmin() || TEAM_TABS.includes(t);
   function gate() {
     const g = $("gate");
@@ -129,6 +129,7 @@
     if (tab === "ringkasan") renderRingkasan();
     else if (tab === "stok") renderStok();
     else if (tab === "belanja") renderBelanja();
+    else if (tab === "program") renderProgram();
     else if (tab === "hpp") renderHpp();
     else if (tab === "pengaturan") renderSettings();
   }
@@ -159,13 +160,15 @@
     $("finWarn").innerHTML = warn.map((w) => '<div class="notice">' + w + "</div>").join("");
 
     $("kpis").innerHTML =
-      kpi("Cup terjual", num(T.cups), "Cash " + rp(R.byPay.cash.omzet) + " · QRIS " + rp(R.byPay.qris.omzet)) +
+      kpi("Cup terjual", num(T.cups), R.payText(rp)) +
       kpi("Omzet", rp(T.omzet), T.disc ? "sudah dipotong promo " + rp(T.disc) : "", "k-orange") +
       kpi("HPP", rp(T.hpp), T.omzet ? pct(T.hpp / T.omzet) + " dari omzet" : "") +
       kpi("Margin kotor", rp(T.margin), T.omzet ? pct(T.margin / T.omzet) : "") +
       kpi("Bagi hasil investor", rp(R.investor), S.bagi_hasil_pct + "% × omzet cup asli " + rp(R.byCat.cup.omzet)) +
       kpi("Pool manajer", rp(R.pool), S.pool_pct + "% omzet · " + rp(R.poolPerManajer) + " / orang (" + S.jumlah_manajer + ")") +
-      kpi("Laba operasional", rp(R.labaOp), "margin − investor − pool", R.labaOp < 0 ? "k-neg" : "") +
+      kpi("Beban marketing", rp(R.bebanMarketing), num(R.free.marketing.cups) + " cup gratis + biaya " + rp(R.kasMarketing)) +
+      kpi("Jatah Fitri & musyrif", rp(R.free.fitri.hpp + R.free.musyrif.hpp), num(R.free.fitri.cups + R.free.musyrif.cups) + " cup gratis, sebesar HPP") +
+      kpi("Laba operasional", rp(R.labaOp), "margin − investor − pool − beban", R.labaOp < 0 ? "k-neg" : "") +
       kpi("Laba bersih usaha", rp(R.labaBersih), "setelah biaya tetap " + rp(S.biaya_tetap), R.labaBersih < 0 ? "k-neg" : "k-pos");
 
     const kindRows = KIND_ORDER.filter((k) => R.byKind[k]).map((k) => {
@@ -375,6 +378,54 @@
     prefillBuy();
   });
 
+  // ---------------------------------------------------------------
+  // PROGRAM: jatah Fitri, Dopa Fams, reward musyrif, marketing
+  // ---------------------------------------------------------------
+  function renderProgram() {
+    const { start, end } = F.monthBounds(ym);
+    const all = window.DopaProg.list(start, end);
+    const of = (t) => all.filter((i) => Store.tipeOf(i) === t);
+    const exp = Store.listOf("expense").filter((x) => { const d = U.parseYMD(x.exp_date).getTime(); return d >= start && d < end; })
+      .sort((a, b) => (b.exp_date > a.exp_date ? 1 : b.exp_date < a.exp_date ? -1 : Date.parse(b.created_at) - Date.parse(a.created_at)));
+    const own = Cloud.isAdmin();
+    const R = own ? F.monthReport(ym) : null; // HPP hanya untuk admin
+    const cost = (t) => (own ? "HPP " + rp(R.free[t].hpp) : "cup gratis");
+    const fams = of("fams"), mk = of("marketing");
+    const kas = exp.reduce((s, x) => s + Number(x.amount), 0);
+    $("progKpis").innerHTML =
+      kpi("Jatah Fitri", of("fitri").length + " cup", cost("fitri")) +
+      kpi("Dopa Fams", fams.length + " cup", "dibayar " + rp(fams.reduce((s, i) => s + i.price, 0))) +
+      kpi("Reward musyrif", of("musyrif").length + " cup", cost("musyrif")) +
+      kpi("Marketing", mk.length + " cup", (own ? "HPP " + rp(R.free.marketing.hpp) + " · " : "") + "biaya " + rp(kas), "k-orange");
+    $("expList").innerHTML = exp.length ? exp.map((x) => '<li class="buy-row"><div><b>' + U.esc(x.name) + "</b><small>" + U.esc(U.fmtDateShort(U.parseYMD(x.exp_date))) + (x.note ? " · " + U.esc(x.note) : "") +
+      '</small></div><div class="buy-amt">' + rp(x.amount) + '<button type="button" class="h-btn" data-delexp="' + x.id + '">Hapus</button></div></li>').join("") : '<li class="muted center" style="padding:14px">Belum ada biaya marketing di bulan ini.</li>';
+    const names = M.PROGRAM.FAMS.concat(fams.map((i) => i.penerima)).filter((n, i, a) => n && a.indexOf(n) === i);
+    $("famsTable").innerHTML = table(["Nama", "Cup", "Dibayar", "Terakhir"], names.map((n) => {
+      const mine = fams.filter((i) => i.penerima === n);
+      return [U.esc(n), mine.length || "-", mine.length ? rp(mine.reduce((s, i) => s + i.price, 0)) : "-", mine.length ? U.esc(U.fmtDateShort(mine[0].created_at)) : "-"];
+    }), fams.length ? ["Total", fams.length, rp(fams.reduce((s, i) => s + i.price, 0)), ""] : null);
+    $("fitriTable").innerHTML = table(["Tanggal", "Menu"], of("fitri").map((i) => [U.esc(U.fmtDateShort(i.created_at)), U.esc(i.menu_name)]));
+    $("freeTable").innerHTML = table(["Tanggal", "Program", "Penerima", "Menu", "Keterangan"], all.filter((i) => ["musyrif", "marketing"].includes(i.tipe)).map((i) => [
+      U.esc(U.fmtDateShort(i.created_at)), U.esc(M.PROGRAM.LABEL[i.tipe]), U.esc(i.penerima || "-"), U.esc(i.menu_name) + ' <small class="muted">' + U.esc(M.sizeLabel(i)) + "</small>", U.esc(i.catatan || "-"),
+    ]));
+  }
+  $("expDate").value = U.todayYMD();
+  $("expForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("expName").value.trim(), amount = Math.round(Number($("expAmt").value));
+    if (!name || !(amount > 0)) { toast("Isi keperluan dan jumlah biayanya.", true); return; }
+    const d = $("expDate").value || U.todayYMD();
+    Store.putRow("expense", { exp_date: d, kind: "marketing", name, amount, note: $("expNote").value.trim() || null });
+    ["expName", "expAmt", "expNote"].forEach((id) => { $(id).value = ""; });
+    ym = d.slice(0, 7);
+    render();
+    toast("Biaya marketing tersimpan: " + rp(amount));
+  });
+  $("expList").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-delexp]");
+    if (b && confirm("Hapus biaya marketing ini?")) Store.removeRow("expense", b.dataset.delexp);
+  });
+
   function renderBelanja() {
     const { start, end } = F.monthBounds(ym);
     const inMonth = Store.listOf("purchase").filter((p) => { const d = U.parseYMD(p.buy_date).getTime(); return d >= start && d < end; })
@@ -503,7 +554,7 @@
     const data = {
       app: "Automasi Pencatatan Dopa", dibuat: new Date().toISOString(), oleh: Cloud.email ? Cloud.email() : "",
       events: clean(Store.allEvents()), order_items: clean(Store.allItems()),
-      purchases: clean(Store.listOf("purchase")), stock_adjustments: clean(Store.listOf("adjust")),
+      purchases: clean(Store.listOf("purchase")), stock_adjustments: clean(Store.listOf("adjust")), expenses: clean(Store.listOf("expense")),
       settings: { finance: F.settings() },
     };
     const name = "Backup_Dopamilk_" + stamp() + ".json";
@@ -514,12 +565,13 @@
     const evs = {};
     Store.allEvents().forEach((e) => { evs[e.id] = e; });
     const q = (v) => { const t = v == null ? "" : String(v); return /[",;\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
-    const head = ["Tanggal", "Jam", "Jenis", "Lokasi / event", "Menu", "Ukuran", "Harga dibayar", "Potongan", "Promo", "Bayar", "Status", "Sesi dihapus"];
+    const head = ["Tanggal", "Jam", "Jenis", "Lokasi / event", "Menu", "Ukuran", "Harga dibayar", "Potongan", "Promo", "Bayar", "Status", "Sesi dihapus", "Program", "Penerima", "Keterangan"];
     const rows = Store.allItems().slice().sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).map((it) => {
       const ev = evs[it.event_id] || {};
       const d = new Date(it.created_at);
       return [F.ymdOf(d), U.fmtTime(d), M.kindLabel(M.kindOf(ev)), ev.location || ev.name || "", it.menu_name, M.sizeLabel(it), it.price,
-        Number(it.discount_amount) || 0, it.discount_label || "", it.payment === "qris" ? "QRIS" : "Cash", it.voided ? "BATAL" : "OK", ev.deleted ? "ya" : ""];
+        Number(it.discount_amount) || 0, it.discount_label || "", M.payLabel(it.payment), it.voided ? "BATAL" : "OK", ev.deleted ? "ya" : "",
+        M.PROGRAM.LABEL[it.tipe] || "", it.penerima || "", it.catatan || ""];
     });
     // pemisah titik koma + BOM supaya langsung rapi dibuka Excel versi Indonesia
     const csv = "\ufeff" + [head].concat(rows).map((r) => r.map(q).join(";")).join("\r\n");

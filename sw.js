@@ -1,12 +1,12 @@
 // Service worker: bikin aplikasi tetap bisa dibuka walau tidak ada sinyal di lokasi event.
 // Strategi: tampilkan dari cache dulu (cepat), perbarui cache di belakang layar.
 // Catatan: setelah kamu deploy versi baru, perubahan muncul pada pembukaan KEDUA.
-const CACHE = "dopa-pos-v10";
+const CACHE = "dopa-pos-v11";
 const SHELL = [
   "./", "index.html", "admin.html", "manifest.webmanifest",
   "css/style.css", "css/admin.css",
   "js/config.js", "js/master.js", "js/util.js", "js/store.js", "js/cloud.js", "js/pdf.js", "js/app.js",
-  "js/finance.js", "js/admin-pdf.js", "js/admin.js",
+  "js/program.js", "js/pndi.js", "js/finance.js", "js/admin-pdf.js", "js/admin.js",
   "js/vendor/jspdf.umd.min.js", "js/vendor/jspdf.plugin.autotable.min.js", "js/vendor/supabase.js",
   "img/icon-192.png", "img/icon-512.png",
   "img/matcha-soft.jpg", "img/matcha-mild.jpg", "img/red-velvet.jpg", "img/taro-frost.jpg", "img/palm-sugar.jpg",

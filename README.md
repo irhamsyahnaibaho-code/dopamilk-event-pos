@@ -89,6 +89,13 @@ Alat catat order Dopamilk. Tap menu = 1 cup tercatat lengkap dengan jam:menit:de
 
 Jalankan SQL ini **sebelum** kode baru dipakai. Kalau belum, pencatatan baru tidak bisa terkirim ke cloud (tetap aman tersimpan di HP).
 
+### Update jatah, reward musyrif, marketing, ShopeeFood / GoFood
+Jalankan `supabase/migrate_program.sql` di SQL Editor project kasir **sebelum** kode baru dipakai.
+- Tombol **Jatah** di kasir: Fitri (1 Reguler gratis per pekan), Dopa Fams (Rp6.000), Musyrif (reward 7 cup dan voucher dari Dashboard PNDI), Marketing (cup gratis).
+- Cup gratis memotong stok, tidak dihitung cup terjual, dan HPP-nya menjadi beban. Dopa Fams tetap dihitung omset.
+- **Admin > Program**: rekap per program dan catatan biaya marketing berupa uang.
+- Nama dan harga Dopa Fams diatur di `PROGRAM` dalam `js/master.js`.
+
 ### Update untuk fitur potongan / voucher
 Buka **SQL Editor > New query**, paste isi `supabase/migrate_discount.sql`, lalu **Run**. Jalankan **sebelum** kode baru dipakai, kalau tidak pengiriman ke cloud akan gagal. Aman dijalankan berulang, dan data lama otomatis tanpa potongan.
 
