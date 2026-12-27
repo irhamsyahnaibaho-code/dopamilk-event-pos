@@ -19,7 +19,7 @@
   const KIND_ORDER = ["event", "mitra", "outlet"];
   const CAT_LABEL = { cup: "Cup asli (Reguler/Large)", salman: "Salman 14oz", liter: "1 Liter", lain: "Tanpa resep" };
 
-  let tab = "ringkasan";
+  let tab = "beli"; // hal pertama yang dilihat tiap hari: apa yang harus dibeli
   let ym = F.ymOf(new Date());
   let stokFilter = "all";
 
@@ -44,6 +44,7 @@
     const b = e.target.closest("[data-tab]");
     if (!b) return;
     tab = b.dataset.tab;
+    receiving = null;
     try { sessionStorage.setItem("dopa.admintab", tab); } catch (err) {}
     render();
     window.scrollTo(0, 0);
@@ -91,7 +92,7 @@
   });
 
   // gerbang: login & peran. Tim: Stok & Belanja. Admin/owner: semua tab.
-  const TEAM_TABS = ["stok", "belanja", "program"];
+  const TEAM_TABS = ["beli", "stok", "belanja", "program"];
   const allowed = (t) => Cloud.isAdmin() || TEAM_TABS.includes(t);
   function gate() {
     const g = $("gate");
@@ -100,7 +101,7 @@
       msg = "<h2>Login dulu</h2><p>Login dengan akun Dopamilk untuk membuka stok dan belanja.</p>" +
         '<button type="button" class="btn btn-primary" id="gateLogin">Login</button>';
     }
-    if (!msg && !allowed(tab)) tab = "stok";
+    if (!msg && !allowed(tab)) tab = "beli";
     document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("hidden", !allowed(b.dataset.tab)));
     document.querySelector(".tb-title").textContent = Cloud.isAdmin() ? "Admin Dopamilk" : "Stok & Belanja Dopamilk";
     document.querySelector(".tb-sub span").textContent = Cloud.isAdmin() ? "Stok · Belanja · Keuangan" : (Cloud.email() || "") + " · akun tim";
@@ -126,7 +127,10 @@
     document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
     document.querySelectorAll("[data-month-label]").forEach((x) => { x.textContent = F.monthLabel(ym); });
     if (!ok) return;
+    const nBeli = F.stock().perluBeli.length;
+    $("beliN").textContent = nBeli ? " (" + nBeli + ")" : "";
     if (tab === "ringkasan") renderRingkasan();
+    else if (tab === "beli") renderBeli();
     else if (tab === "stok") renderStok();
     else if (tab === "belanja") renderBelanja();
     else if (tab === "program") renderProgram();
@@ -155,7 +159,7 @@
     const stk = F.stock();
     const warn = [];
     if (R.unknown) warn.push(R.unknown + " cup tidak punya resep di master.js, jadi HPP-nya dianggap Rp 0.");
-    if (stk.perluBeli.length) warn.push(stk.perluBeli.length + ' bahan perlu dibeli: ' + stk.perluBeli.slice(0, 5).map((r) => U.esc(r.name)).join(", ") + (stk.perluBeli.length > 5 ? ", …" : "") + ' <button type="button" class="linkbtn" data-goto="stok">Lihat stok</button>');
+    if (stk.perluBeli.length) warn.push(stk.perluBeli.length + ' bahan perlu dibeli: ' + stk.perluBeli.slice(0, 5).map((r) => U.esc(r.name)).join(", ") + (stk.perluBeli.length > 5 ? ", …" : "") + ' <button type="button" class="linkbtn" data-goto="beli">Lihat daftar beli</button>');
     if (stk.belumDihitung) warn.push("Ada " + stk.belumDihitung + ' bahan yang belum pernah dihitung stok fisiknya. <button type="button" class="linkbtn" data-goto="stok">Hitung stok awal</button>');
     const ps = window.DopaPndiSync.state();
     if (ps.code === "login" || ps.code === "err") warn.push("Pesanan PNDI belum diperbarui di perangkat ini. " + U.esc(ps.msg) + ' <button type="button" class="linkbtn" data-goto="program">Lihat</button>');
@@ -236,9 +240,125 @@
   });
 
   // ---------------------------------------------------------------
+  // BELI: keputusan purchasing harian (ROP per bahan dari tim inventory & purchasing)
+  // ---------------------------------------------------------------
+  let receiving = null; // id pesanan yang sedang dicatat kedatangannya di form belanja
+  let poMat = null;
+  let ropDirty = false; // jangan gambar ulang tabel ROP saat admin sedang mengubahnya
+  const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return F.ymdOf(d); };
+  const kemasan = (r, qty) => { const k = M.ROP[r.code].kel, n = qty / k; return k === r.packQty && k > 1 && Number.isInteger(n) ? " (" + num(n) + " kemasan)" : ""; };
+
+  function renderBeli() {
+    const stk = F.stock();
+    const need = stk.perluBeli.slice().sort((a, b) => (b.status === "HABIS") - (a.status === "HABIS") || b.telat - a.telat || a.qty / a.rop - b.qty / b.rop);
+    const warn = [];
+    const belum = stk.rows.filter((r) => r.status === "BELUM DIHITUNG" && r.rop != null);
+    if (belum.length) warn.push(belum.length + " bahan belum pernah dihitung stoknya, jadi belum bisa dipantau: " + belum.slice(0, 6).map((r) => U.esc(r.name)).join(", ") + (belum.length > 6 ? ", …" : "") + '. <button type="button" class="linkbtn" data-goto="stok">Hitung stok</button>');
+    const lastCount = Math.max(0, ...Store.listOf("adjust").filter((a) => a.kind === "hitung").map((a) => Date.parse(a.created_at) || 0));
+    if (lastCount && Date.now() - lastCount > 7 * 86400000) warn.push("Opname terakhir " + U.esc(U.fmtDateShort(lastCount)) + '. Sudah waktunya hitung stok fisik lagi. <button type="button" class="linkbtn" data-goto="stok">Hitung stok</button>');
+    $("beliWarn").innerHTML = warn.map((w) => '<div class="notice">' + w + "</div>").join("");
+    $("beliSum").textContent = need.length ? need.length + " bahan · perkiraan " + rp(need.reduce((s, r) => s + r.saran * r.unitPrice, 0)) : "";
+    $("beliList").innerHTML = !need.length
+      ? '<div class="notice ok">' + (belum.length ? "Bahan yang sudah dihitung masih di atas batas." : "Semua bahan masih di atas batas. Tidak ada yang perlu dibeli hari ini.") + "</div>"
+      : M.JALUR.map((j) => {
+        const rows = need.filter((r) => r.jalur === j.id);
+        if (!rows.length) return "";
+        return '<div class="panel beli-grp"><div class="beli-gh"><div><h3>' + j.label + '</h3><div class="muted small">' + j.info + "</div></div>" +
+          '<button type="button" class="btn btn-ghost btn-small" data-copy="' + j.id + '">Salin daftar</button></div>' +
+          rows.map((r) => '<div class="beli-row"><div class="beli-n"><b>' + U.esc(r.name) + "</b>" +
+            (r.status === "HABIS" ? '<span class="st s-bad">HABIS</span>' : r.telat ? '<span class="st s-bad">BISA HABIS SEBELUM DATANG</span>' : "") +
+            "<small>Sisa " + num(Math.max(0, r.qty)) + " " + U.esc(r.unit) + " · batas " + num(r.rop) + (r.naik ? " (naik, pemakaian meningkat)" : "") + (r.daily > 0 && r.qty > 0 ? " · cukup ±" + num(r.daysLeft, 1) + " hari" : "") + (r.dipesan ? " · sedang dipesan " + num(r.dipesan) : "") + "</small></div>" +
+            '<div class="beli-q"><b>' + num(r.saran) + " " + U.esc(r.unit) + "</b><small>" + kemasan(r, r.saran).trim() + "</small><small>±" + rp(r.saran * r.unitPrice) + "</small></div>" +
+            (j.hari ? '<button type="button" class="btn btn-primary btn-small" data-po="' + r.code + '" data-qty="' + r.saran + '">Sudah dipesan</button>'
+              : '<button type="button" class="btn btn-primary btn-small" data-belanja="' + r.code + '" data-qty="' + r.saran + '">Catat belanja</button>') + "</div>").join("") + "</div>";
+      }).join("");
+
+    const today = U.todayYMD();
+    const pos = Store.listOf("po").filter((p) => p.status === "dipesan").sort((a, b) => (a.eta < b.eta ? -1 : 1));
+    $("poList").innerHTML = pos.length ? pos.map((p) => {
+      const m = M.MAT[p.material] || { name: p.material, unit: "" };
+      return '<li class="buy-row"><div><b>' + U.esc(m.name) + " · " + num(p.qty) + " " + U.esc(m.unit) + "</b><small>Dipesan " + U.esc(U.fmtDateShort(U.parseYMD(p.order_date))) + " · perkiraan datang " + U.esc(U.fmtDateShort(U.parseYMD(p.eta))) + "</small>" +
+        (p.eta < today ? '<span class="st s-bad">TELAT, HUBUNGI PENJUAL</span>' : "") + "</div>" +
+        '<div class="buy-amt"><button type="button" class="btn btn-primary btn-small" data-terima="' + p.id + '">Barang datang</button><button type="button" class="h-btn" data-batalpo="' + p.id + '">Batal</button></div></li>';
+    }).join("") : '<li class="muted center" style="padding:10px">Tidak ada pesanan yang ditunggu.</li>';
+    if (!ropDirty) renderRop(stk);
+  }
+
+  function renderRop(stk) {
+    const own = Cloud.isAdmin();
+    const inp = (r, k, v) => (own ? '<input type="number" min="0" step="any" class="rop-in" data-rop="' + r.code + '" data-k="' + k + '" value="' + v + '" aria-label="' + (k === "rop" ? "ROP " : "Jumlah order ") + U.esc(r.name) + '">' : num(v));
+    $("ropTable").innerHTML = '<p class="muted">Batas hari ini bisa lebih tinggi dari ROP tim kalau pemakaian sedang naik.</p>' +
+      table(["Bahan", "Jalur", "ROP tim", "Batas hari ini", "Sekali order", "Sisa stok"], stk.rows.filter((r) => r.rop != null).map((r) => [
+        U.esc(r.name) + ' <small class="muted">' + U.esc(r.unit) + "</small>", U.esc(M.JALUR.find((j) => j.id === r.jalur).label), inp(r, "rop", r.ropTim), num(r.rop), inp(r, "order", r.order), r.status === "BELUM DIHITUNG" ? "belum dihitung" : num(r.qty),
+      ]), null, "t-rop") + (own ? '<button type="button" class="btn btn-primary btn-small" id="btnRop">Simpan perubahan ROP</button>' : "");
+  }
+  $("ropTable").addEventListener("input", () => { ropDirty = true; });
+  $("ropTable").addEventListener("click", (e) => {
+    if (e.target.id !== "btnRop") return;
+    const v = {};
+    let bad = false;
+    $("ropTable").querySelectorAll("[data-rop]").forEach((i) => {
+      const n = Number(i.value), k = i.dataset.k, c = i.dataset.rop;
+      if (i.value === "" || !(n >= 0) || (k === "order" && !(n > 0))) { bad = true; return; }
+      if (n !== M.ROP[c][k]) (v[c] = v[c] || {})[k] = n; // hanya yang berbeda dari dokumen tim
+    });
+    if (bad) { toast("Ada angka yang kosong atau tidak valid.", true); return; }
+    ropDirty = false;
+    Store.setSetting("rop", v);
+    toast("Batas ROP disimpan.");
+  });
+
+  function openBelanja(code, qty) {
+    const m = M.MAT[code];
+    tab = "belanja";
+    $("buyMat").value = code;
+    prefillBuy();
+    $("buyQty").value = qty;
+    $("buyTotal").value = Math.round(F.priceTable(F.ymOf(new Date()))[code].used * qty);
+    $("buyDate").value = U.todayYMD();
+    hintBuy();
+    render();
+    window.scrollTo(0, 0);
+    toast("Cek jumlah dan harga " + m.name + ", lalu klik Simpan belanja.", false, 5000);
+  }
+  $("tab-beli").addEventListener("click", async (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const d = b.dataset;
+    if (d.po) {
+      poMat = d.po;
+      const m = M.MAT[poMat], j = M.JALUR.find((x) => x.id === M.ROP[poMat].jalur);
+      $("poName").textContent = m.name + " · " + j.label;
+      $("poUnit").textContent = m.unit;
+      $("poQty").value = d.qty;
+      $("poEta").value = addDays(j.hari);
+      openModal($("modalPo"));
+    } else if (d.belanja) { receiving = null; openBelanja(d.belanja, Number(d.qty)); }
+    else if (d.terima) {
+      const p = Store.listOf("po").find((x) => x.id === d.terima);
+      if (p) { openBelanja(p.material, Number(p.qty)); receiving = p.id; }
+    } else if (d.batalpo) {
+      if (confirm("Batalkan pesanan ini? Bahannya akan muncul lagi di daftar beli kalau masih di bawah batas.")) Store.putRow("po", { id: d.batalpo, status: "batal" });
+    } else if (d.copy) {
+      const rows = F.stock().perluBeli.filter((r) => r.jalur === d.copy);
+      const text = "Order Dopamilk, " + U.fmtDateLong(new Date()) + ":\n" + rows.map((r) => "- " + r.name + ": " + num(r.saran) + " " + r.unit).join("\n");
+      try { await navigator.clipboard.writeText(text); toast("Daftar disalin. Tinggal tempel di WhatsApp."); }
+      catch (err) { window.prompt("Salin daftar ini:", text.replace(/\n/g, "; ")); }
+    }
+  });
+  $("poForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const qty = Number($("poQty").value);
+    if (!(qty > 0)) { toast("Isi jumlah yang dipesan.", true); return; }
+    Store.putRow("po", { material: poMat, qty, jalur: M.ROP[poMat].jalur, order_date: U.todayYMD(), eta: $("poEta").value || U.todayYMD(), status: "dipesan", note: null });
+    closeModal($("modalPo"));
+    toast("Pesanan " + M.MAT[poMat].name + " dicatat.");
+  });
+
+  // ---------------------------------------------------------------
   // STOK
   // ---------------------------------------------------------------
-  const STATUS_CLS = { AMAN: "s-ok", BELI: "s-warn", HABIS: "s-bad", BHP: "s-mute", "-": "s-mute", "BELUM DIHITUNG": "s-mute" };
+  const STATUS_CLS = { AMAN: "s-ok", BELI: "s-warn", HABIS: "s-bad", BHP: "s-mute", HARIAN: "s-mute", "SESUAI PESANAN": "s-mute", "-": "s-mute", "BELUM DIHITUNG": "s-mute" };
   function renderStok() {
     const stk = F.stock();
     $("stokKpis").innerHTML =
@@ -252,7 +372,7 @@
       kpi("Perlu dibeli", stk.perluBeli.length + " bahan", stk.perluBeli.length ? stk.perluBeli.slice(0, 3).map((r) => U.esc(r.name)).join(", ") : "semua aman", stk.perluBeli.length ? "k-neg" : "k-pos") +
       kpi("Belum dihitung", stk.belumDihitung + " bahan", "lakukan hitung stok awal sekali");
     let rows = stk.rows.filter((r) => r.status !== "-" || r.counted);
-    if (stokFilter === "beli") rows = rows.filter((r) => r.status === "BELI" || r.status === "HABIS");
+    if (stokFilter === "beli") rows = rows.filter((r) => r.perlu);
     else if (stokFilter !== "all") rows = rows.filter((r) => r.cat === stokFilter);
     const S = stk.settings;
     $("stokList").innerHTML = rows.length ? rows.map((r) =>
@@ -263,10 +383,12 @@
       '<div class="sr-meta">' +
       (r.counted ? "Hitung " + num(r.counted.qty, 1) + " (" + U.esc(U.fmtDateShort(r.counted.at)) + ")" : "Belum dihitung") +
       " · masuk +" + num(r.masuk, 1) + " · terpakai −" + num(r.keluar, 1) +
-      (r.daily > 0 ? " · ±" + num(r.daily, 1) + "/hari · beli saat ≤ " + num(r.rop, 1) + " · sisa ±" + num(r.daysLeft, 1) + " hari" : "") +
+      (r.rop != null ? " · batas beli " + num(r.rop) : "") + (r.dipesan ? " · sedang dipesan " + num(r.dipesan) : "") +
+      (r.daily > 0 ? " · ±" + num(r.daily, 1) + "/hari · sisa ±" + num(r.daysLeft, 1) + " hari" : "") +
+      (M.NO_ROP[r.code] ? " · " + U.esc(M.NO_ROP[r.code].info) : "") +
       " · " + rp(r.nilai) + "</div></div>"
     ).join("") : '<p class="muted center">Tidak ada bahan di filter ini.</p>';
-    $("stokList").insertAdjacentHTML("afterbegin", '<p class="muted small">Status BELI = stok ≤ pemakaian rata-rata ' + S.rop_window_hari + " hari terakhir × (" + S.lead_time_hari + " hari lead time + " + S.stok_aman_hari + " hari cadangan).</p>");
+    $("stokList").insertAdjacentHTML("afterbegin", '<p class="muted small">Status BELI = stok di bawah batas ROP dari tim purchasing. Batasnya naik otomatis kalau pemakaian ' + S.rop_window_hari + ' hari terakhir lebih tinggi dari dasar November 2026.</p>');
     renderTarget(stk);
     const caps = stk.capacity.slice().sort((a, b) => a.cups - b.cups);
     $("capList").innerHTML = table(["Varian", "Bisa buat", "Dibatasi oleh"], caps.map((c) => [U.esc(c.name), num(c.cups) + " " + (c.cat === "liter" ? "botol" : "cup"), U.esc(c.limitBy)]));
@@ -366,7 +488,7 @@
     $("buyHint").innerHTML = "1 kemasan standar = " + num(m.packQty) + " " + U.esc(m.unit) + " (" + rp(m.packPrice) + "). " +
       (q > 0 ? "Harga per " + U.esc(m.unit) + ": <b>" + rp(unit) + "</b>" + (Math.abs(diff) >= 0.005 ? ' <span class="' + (diff > 0 ? "neg" : "pos") + '">(' + (diff > 0 ? "+" : "") + pct(diff) + " dari harga aktif)</span>" : "") : "");
   }
-  $("buyMat").addEventListener("change", prefillBuy);
+  $("buyMat").addEventListener("change", () => { receiving = null; prefillBuy(); });
   $("buyQty").addEventListener("input", hintBuy);
   $("buyTotal").addEventListener("input", hintBuy);
   prefillBuy();
@@ -376,6 +498,7 @@
     if (!(qty > 0) || !(total >= 0)) { toast("Isi jumlah dan total harga dengan benar.", true); return; }
     const m = M.MAT[$("buyMat").value];
     Store.putRow("purchase", { buy_date: $("buyDate").value || U.todayYMD(), material: m.code, qty, total, note: $("buyNote").value.trim() || null });
+    if (receiving) { Store.putRow("po", { id: receiving, status: "diterima" }); receiving = null; }
     $("buyNote").value = "";
     toast("Belanja " + m.name + " " + num(qty) + " " + m.unit + " · " + rp(total) + " disimpan. Stok bertambah.");
     ym = F.ymOf(U.parseYMD($("buyDate").value || U.todayYMD()));
@@ -508,8 +631,6 @@
     ["biaya_tetap", "Biaya tetap per bulan (Rp)", 1],
     ["target_laba", "Target laba bersih per bulan (Rp)", 1],
     ["hari_operasional", "Hari operasional per bulan", 1],
-    ["lead_time_hari", "Lead time belanja (hari)", 1],
-    ["stok_aman_hari", "Cadangan stok (hari)", 1],
     ["rop_window_hari", "Rata-rata pemakaian dari N hari terakhir", 1],
   ];
   let setDirty = false;
@@ -573,7 +694,7 @@
     const data = {
       app: "Automasi Pencatatan Dopa", dibuat: new Date().toISOString(), oleh: Cloud.email ? Cloud.email() : "",
       events: clean(Store.allEvents()), order_items: clean(Store.allItems()),
-      purchases: clean(Store.listOf("purchase")), stock_adjustments: clean(Store.listOf("adjust")), expenses: clean(Store.listOf("expense")),
+      purchases: clean(Store.listOf("purchase")), stock_adjustments: clean(Store.listOf("adjust")), expenses: clean(Store.listOf("expense")), purchase_orders: clean(Store.listOf("po")), rop: Store.getSetting("rop") || {},
       settings: { finance: F.settings() },
     };
     const name = "Backup_Dopamilk_" + stamp() + ".json";

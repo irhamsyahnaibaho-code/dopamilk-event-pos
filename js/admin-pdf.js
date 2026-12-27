@@ -138,7 +138,7 @@
     const rows = stk.rows.filter((r) => r.status !== "-");
     tbl({
       head: [["Bahan", "Stok", "Pakai/hari", "Batas beli", "Sisa hari", "Status", "Nilai"]],
-      body: rows.map((r) => [r.name, n1(r.qty) + " " + r.unit, r.daily > 0 ? n1(r.daily) : "-", r.daily > 0 ? n1(r.rop) : "-", r.daysLeft != null ? n1(r.daysLeft) : "-", r.status, rp(r.nilai)]),
+      body: rows.map((r) => [r.name, n1(r.qty) + " " + r.unit, r.daily > 0 ? n1(r.daily) : "-", r.rop != null ? n1(r.rop) : "-", r.daysLeft != null ? n1(r.daysLeft) : "-", r.status, rp(r.nilai)]),
       foot: [["Bisa buat ±" + n0(stk.kapasitas) + " cup (dibatasi " + stk.dibatasi + ")", "", "", "", "", "", rp(stk.nilai)]],
       styles: { fontSize: 8.2, cellPadding: 1.5, lineColor: [220, 214, 204], lineWidth: 0.2 },
       columnStyles: right(1),

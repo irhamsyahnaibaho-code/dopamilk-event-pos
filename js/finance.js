@@ -244,23 +244,41 @@
     });
     const usedInRecipe = {};
     Object.values(M.RECIPES).forEach((r) => Object.keys(r.qty).forEach((c) => { usedInRecipe[c] = true; }));
-    const lead = (S.lead_time_hari || 0) + (S.stok_aman_hari || 0);
+    const custom = Store.getSetting("rop") || {}; // ubahan admin: { kode: { rop, order } }
+    const openPo = {};
+    Store.listOf("po").filter((p) => p.status === "dipesan").forEach((p) => { (openPo[p.material] = openPo[p.material] || []).push(p); });
     const rows = M.MATERIALS.map((m) => {
       const base = counts[m.code] ? Number(counts[m.code].qty) : 0;
       const qty = base + inflow[m.code] - out[m.code];
       const daily = recent[m.code] / win;
-      const rop = daily * lead;
+      const base0 = M.ROP[m.code];
+      const conf = base0 ? Object.assign({}, base0, custom[m.code] || {}) : null;
+      const jalur = conf ? M.JALUR.find((j) => j.id === conf.jalur) : null;
+      // ROP tim = minimum. Pemakaian di atas dasar November -> batas naik sebesar tambahan pemakaian selama masa kirim.
+      const d0 = conf && conf.minggu ? conf.minggu / 7 : null;
+      const naik = d0 && daily > d0;
+      const rop = conf ? conf.rop + (naik ? Math.ceil((daily - d0) * Math.max(1, jalur.hari)) : 0) : null;
+      const dipesan = (openPo[m.code] || []).reduce((s, p) => s + (Number(p.qty) || 0), 0);
       let status;
-      if (!usedInRecipe[m.code]) status = qty <= 0 && !counts[m.code] ? "-" : "BHP";
+      if (M.NO_ROP[m.code]) status = M.NO_ROP[m.code].status;
+      else if (!usedInRecipe[m.code]) status = qty <= 0 && !counts[m.code] ? "-" : "BHP";
       else if (!counts[m.code] && inflow[m.code] === 0) status = "BELUM DIHITUNG";
       else if (qty <= 0) status = "HABIS";
-      else if (daily > 0 && qty <= rop) status = "BELI";
+      else if (rop != null && qty < rop) status = "BELI";
       else status = "AMAN";
+      // yang sudah dipesan ikut dihitung, supaya tidak dibeli dua kali
+      const perlu = (status === "BELI" || status === "HABIS") && conf && Math.max(0, qty) + dipesan < rop;
+      let saran = 0;
+      if (perlu) {
+        saran = Math.ceil((conf.order * (naik ? Math.min(3, daily / d0) : 1)) / conf.kel) * conf.kel;
+        while (Math.max(0, qty) + dipesan + saran < rop) saran += conf.kel;
+      }
       const takaran = acuan[m.code] || 0;
       return {
         code: m.code, name: m.name, cat: m.cat, unit: m.unit,
         counted: counts[m.code] ? { qty: base, at: counts[m.code].created_at } : null,
-        masuk: inflow[m.code], keluar: out[m.code], qty, daily, rop,
+        masuk: inflow[m.code], keluar: out[m.code], qty, daily, rop, ropTim: conf ? conf.rop : null, order: conf ? conf.order : null, jalur: jalur ? jalur.id : null, naik: !!naik, dipesan, perlu: !!perlu, saran,
+        telat: !!(perlu && daily > 0 && jalur.hari > 0 && Math.max(0, qty) / daily < jalur.hari),
         daysLeft: daily > 0 ? qty / daily : null, status,
         takaran, bisaBuat: takaran > 0 ? Math.max(0, Math.floor(qty / takaran)) : null,
         unitPrice: pt[m.code].used, nilai: Math.max(0, qty) * pt[m.code].used,
@@ -270,7 +288,7 @@
     // kapasitas umum dibatasi bahan dasar yang dipakai SEMUA varian Large (cup, susu, sealer, es, dll),
     // sama seperti angka "Bisa Buat" di Excel. Bahan khusus (powder, creamer) lihat per varian.
     const basic = {};
-    M.MATERIALS.forEach((m) => { if (larges.length && larges.every((r) => r.qty[m.code])) basic[m.code] = true; });
+    M.MATERIALS.forEach((m) => { if (!M.NO_ROP[m.code] && larges.length && larges.every((r) => r.qty[m.code])) basic[m.code] = true; });
     // bahan yang belum pernah dihitung/dibeli tidak dianggap 0 (belum diketahui), jadi tidak menahan kapasitas
     const withCap = rows.filter((r) => r.bisaBuat != null && basic[r.code] && r.status !== "BELUM DIHITUNG");
     const limit = withCap.reduce((a, r) => (!a || r.bisaBuat < a.bisaBuat ? r : a), null);
@@ -293,7 +311,7 @@
       nilai: rows.reduce((s, r) => s + r.nilai, 0),
       nilaiBahan: rows.filter((r) => r.cat !== "Kemasan" && r.cat !== "BHP").reduce((s, r) => s + r.nilai, 0),
       nilaiKemasan: rows.filter((r) => r.cat === "Kemasan" || r.cat === "BHP").reduce((s, r) => s + r.nilai, 0),
-      perluBeli: rows.filter((r) => r.status === "BELI" || r.status === "HABIS"),
+      perluBeli: rows.filter((r) => r.perlu),
       belumDihitung: rows.filter((r) => r.status === "BELUM DIHITUNG").length,
       settings: S,
     };

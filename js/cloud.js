@@ -19,8 +19,9 @@
     { kind: "adjust", table: "stock_adjustments", team: true },
     { kind: "setting", table: "settings", team: true, pushAdmin: true },
     { kind: "expense", table: "expenses", team: true }, // beban marketing
+    { kind: "po", table: "purchase_orders", team: true }, // bahan yang sedang dipesan
   ];
-  const UNSYNCED_KEY = { event: "events", item: "items", purchase: "purchase", adjust: "adjust", setting: "setting", expense: "expense" };
+  const UNSYNCED_KEY = { event: "events", item: "items", purchase: "purchase", adjust: "adjust", setting: "setting", expense: "expense", po: "po" };
   let isAdmin = false;
   try { isAdmin = localStorage.getItem(LS_ADMIN) === "1"; } catch (e) {}
   const PAGE = 1000;

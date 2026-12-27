@@ -151,3 +151,23 @@ details.panel > summary h3::after { content: "  ▾"; font-size: .8em; }
   .count-row .cr-name { grid-column: 1 / -1; }
   .cr-eq { display: none; }
 }
+
+/* ---------- tab Beli (purchasing) ---------- */
+.beli-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
+.beli-head h2 { margin: 0; font-family: var(--font-head); color: var(--blue); font-size: 1.3rem; }
+.beli-grp, .beli-wait, #tab-beli details { margin-bottom: 12px; }
+.beli-gh { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
+.beli-gh h3 { margin: 0; }
+.beli-gh .btn, .beli-row .btn, #poList .btn { width: auto; flex: none; justify-content: center; }
+.beli-row { display: grid; grid-template-columns: minmax(0, 1fr) 150px 134px; gap: 10px; align-items: center; border-top: 2px solid var(--line); padding: 9px 0; }
+.beli-row small, .beli-q small { display: block; color: var(--muted); font-weight: 700; font-size: .78rem; }
+.beli-n .st { margin-left: 8px; }
+.beli-q { text-align: right; }
+.beli-q b { font-family: var(--font-head); font-size: 1.12rem; color: var(--blue); }
+.sop { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+.rop-in { width: 92px !important; min-height: 38px !important; padding: 5px 8px !important; text-align: right; }
+@media (max-width: 599px) {
+  .beli-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .beli-row .btn { grid-column: 1 / -1; width: 100%; min-height: 42px; }
+  #poList .buy-row { flex-wrap: wrap; }
+}

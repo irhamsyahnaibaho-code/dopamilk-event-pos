@@ -406,9 +406,14 @@
   }
 
   // tombol Admin hanya untuk akun admin (atau mode lokal)
+  let buyAt = 0, buyN = 0;
   function renderAccount_admin() {
     el.btnAdmin.classList.toggle("hidden", !Cloud.canStock());
     el.btnAdmin.innerHTML = Cloud.isAdmin() ? "Admin: stok &amp; keuangan &rarr;" : "Stok &amp; belanja &rarr;";
+    // peringatan harian: berapa bahan yang harus dibeli (dihitung paling sering tiap 10 detik)
+    if (!Cloud.canStock() || currentId) return;
+    if (Date.now() - buyAt > 10000) { buyAt = Date.now(); try { buyN = window.DopaFin.stock().perluBeli.length; } catch (e) { buyN = 0; } }
+    if (buyN) el.btnAdmin.insertAdjacentHTML("beforeend", ' <span class="buy-badge">' + buyN + " bahan perlu dibeli</span>");
   }
 
   function openLogin() {

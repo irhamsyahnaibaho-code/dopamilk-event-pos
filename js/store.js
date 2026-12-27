@@ -10,7 +10,7 @@
   const U = window.DopaUtil;
   const K = { events: "dopa.events.v1", items: "dopa.items.v1", active: "dopa.active.v1" };
   // Data admin (belanja, hitung stok, pengaturan) - disimpan & disinkron dengan cara yang sama
-  const EXTRA = { purchase: "dopa.purchases.v1", adjust: "dopa.adjust.v1", setting: "dopa.settings.v1", expense: "dopa.expenses.v1" };
+  const EXTRA = { purchase: "dopa.purchases.v1", adjust: "dopa.adjust.v1", setting: "dopa.settings.v1", expense: "dopa.expenses.v1", po: "dopa.po.v1" };
 
   function load(key) {
     try {
@@ -336,6 +336,7 @@
       if (!r.kind) r.kind = "event";
       if (!r.tier) r.tier = "event";
     }
+    ["order_date", "eta"].forEach((k) => { if (r[k]) r[k] = String(r[k]).slice(0, 10); });
     if (r.exp_date) r.exp_date = String(r.exp_date).slice(0, 10);
     ["qty", "total", "amount"].forEach((k) => { if (r[k] != null) r[k] = Number(r[k]); });
     if (r.menu_id !== undefined) { // baris pesanan: isi nilai bawaan untuk data lama

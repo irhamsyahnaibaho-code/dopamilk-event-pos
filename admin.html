@@ -27,6 +27,7 @@
     </div>
     <nav class="tabs" id="tabs" role="tablist">
       <button type="button" class="tab active" data-tab="ringkasan" role="tab">Ringkasan</button>
+      <button type="button" class="tab" data-tab="beli" role="tab">Beli<span id="beliN"></span></button>
       <button type="button" class="tab" data-tab="stok" role="tab">Stok</button>
       <button type="button" class="tab" data-tab="belanja" role="tab">Belanja</button>
       <button type="button" class="tab" data-tab="program" role="tab">Program</button>
@@ -56,6 +57,25 @@
         <div class="panel"><h3>Pengembalian investor</h3><div id="invBox"></div></div>
         <div class="panel panel-wide"><h3>Penjualan per varian</h3><div id="byMenu"></div></div>
       </div>
+    </section>
+
+    <!-- ===== Beli: keputusan purchasing ===== -->
+    <section id="tab-beli" class="tabpane hidden">
+      <div id="beliWarn"></div>
+      <div class="beli-head"><h2>Harus dibeli hari ini</h2><div id="beliSum" class="muted"></div></div>
+      <div id="beliList"></div>
+      <div class="panel beli-wait"><h3>Sudah dipesan, menunggu datang</h3><ul id="poList" class="buy-list"></ul></div>
+      <details class="panel"><summary><h3>SOP purchasing</h3></summary>
+        <ol class="sop">
+          <li><b>Setiap hari:</b> buka tab ini. Kerjakan semua yang muncul di "Harus dibeli hari ini".</li>
+          <li><b>Setelah order</b> ke sales, Shopee, atau vendor cup: klik <b>Sudah dipesan</b>, supaya tidak dipesan dua kali.</li>
+          <li><b>Barang datang:</b> klik <b>Barang datang</b>, isi harga sebenarnya, lalu simpan. Stok bertambah otomatis.</li>
+          <li><b>Minggu malam atau Senin pagi:</b> timbang dan hitung semua bahan lewat Stok &gt; Hitung stok fisik.</li>
+          <li><b>Pesanan besar di atas 25 cup:</b> setelah DP diterima, cek bahan di Stok &gt; Cek target produksi. Sisa stok setelah pesanan harus tetap di atas batas ROP. Kalau tidak, belanja susulan hari itu juga.</li>
+          <li><b>Es batu:</b> tidak dipantau di sini. Tim outlet pesan langsung saat butuh.</li>
+        </ol>
+      </details>
+      <details class="panel"><summary><h3>Batas ROP semua bahan</h3></summary><div id="ropTable"></div></details>
     </section>
 
     <!-- ===== Stok ===== -->
@@ -184,6 +204,18 @@
   </main>
 
   <div id="toast" class="toast view-only hidden" role="status" aria-live="polite"></div>
+
+  <!-- ===== Catat pesanan bahan ===== -->
+  <div id="modalPo" class="modal hidden" role="dialog" aria-modal="true" aria-label="Catat pesanan bahan">
+    <div class="sheet sheet-small">
+      <div class="sheet-head"><div><h2>Sudah dipesan</h2><div id="poName" class="muted"></div></div><button class="icon-btn" data-close aria-label="Tutup">&#10005;</button></div>
+      <form id="poForm" class="buy-form" autocomplete="off">
+        <label class="field"><span>Jumlah yang dipesan (<b id="poUnit">gr</b>)</span><input id="poQty" type="number" min="0" step="any" inputmode="decimal" required></label>
+        <label class="field"><span>Perkiraan datang</span><input id="poEta" type="date" required></label>
+        <button class="btn btn-primary btn-big" type="submit">Simpan pesanan</button>
+      </form>
+    </div>
+  </div>
 
   <!-- ===== Hitung stok fisik ===== -->
   <div id="modalCount" class="modal hidden" role="dialog" aria-modal="true" aria-label="Hitung stok fisik">

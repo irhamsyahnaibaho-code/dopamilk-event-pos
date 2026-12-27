@@ -99,6 +99,9 @@ Jalankan `supabase/migrate_program.sql` di SQL Editor project kasir **sebelum** 
 ### Pesanan PNDI otomatis masuk kasir
 Jalankan `supabase/migrate_pndi.sql` lebih dulu. Pesanan harian di Dashboard PNDI dengan tanggal mulai `PNDI_MULAI` (`js/config.js`) masuk sebagai sesi "Pesanan PNDI" per tanggal. Sinkron berjalan saat Kasir atau Admin terbuka di perangkat yang juga login Dashboard PNDI. Statusnya ada di Admin > Program.
 
+### SOP purchasing (ROP per bahan)
+Jalankan `supabase/migrate_purchasing.sql` lebih dulu. **Admin > Beli** menampilkan bahan yang harus dibeli hari ini per jalur (sales, Shopee, PO cup, lokal). Batas dan jumlah order bawaan ada di `ROP` dalam `js/master.js`; admin bisa mengubahnya di tab Beli.
+
 ### Update untuk fitur potongan / voucher
 Buka **SQL Editor > New query**, paste isi `supabase/migrate_discount.sql`, lalu **Run**. Jalankan **sebelum** kode baru dipakai, kalau tidak pengiriman ke cloud akan gagal. Aman dijalankan berulang, dan data lama otomatis tanpa potongan.
 

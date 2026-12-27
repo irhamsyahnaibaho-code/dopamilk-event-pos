@@ -639,3 +639,5 @@ body.mode-reg .btn-large:not(.btn-one) { opacity: .35; }
 }
 /* layar sangat pendek: panel boleh digulir, tidak ada isi yang terpotong */
 @media (min-width: 1024px) and (max-height: 400px) { .side { overflow-y: auto; } }
+
+.buy-badge { background: var(--red); color: #fff; border-radius: 999px; padding: 2px 9px; margin-left: 8px; font-size: .76rem; }
