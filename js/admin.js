@@ -157,6 +157,10 @@
     if (R.unknown) warn.push(R.unknown + " cup tidak punya resep di master.js, jadi HPP-nya dianggap Rp 0.");
     if (stk.perluBeli.length) warn.push(stk.perluBeli.length + ' bahan perlu dibeli: ' + stk.perluBeli.slice(0, 5).map((r) => U.esc(r.name)).join(", ") + (stk.perluBeli.length > 5 ? ", …" : "") + ' <button type="button" class="linkbtn" data-goto="stok">Lihat stok</button>');
     if (stk.belumDihitung) warn.push("Ada " + stk.belumDihitung + ' bahan yang belum pernah dihitung stok fisiknya. <button type="button" class="linkbtn" data-goto="stok">Hitung stok awal</button>');
+    const ps = window.DopaPndiSync.state();
+    if (ps.code === "login" || ps.code === "err") warn.push("Pesanan PNDI belum diperbarui di perangkat ini. " + U.esc(ps.msg) + ' <button type="button" class="linkbtn" data-goto="program">Lihat</button>');
+    if (ps.unmapped.length) warn.push("Menu PNDI belum punya resep di kasir, stoknya belum terpotong: " + ps.unmapped.map(U.esc).join(", ") + ".");
+    if (R.byPay.belum.cups) warn.push("Pesanan PNDI belum lunas: " + num(R.byPay.belum.cups) + " cup, " + rp(R.byPay.belum.omzet) + ". Sudah dihitung sebagai omzet.");
     $("finWarn").innerHTML = warn.map((w) => '<div class="notice">' + w + "</div>").join("");
 
     $("kpis").innerHTML =
@@ -167,7 +171,7 @@
       kpi("Bagi hasil investor", rp(R.investor), S.bagi_hasil_pct + "% × omzet cup asli " + rp(R.byCat.cup.omzet)) +
       kpi("Pool manajer", rp(R.pool), S.pool_pct + "% omzet · " + rp(R.poolPerManajer) + " / orang (" + S.jumlah_manajer + ")") +
       kpi("Beban marketing", rp(R.bebanMarketing), num(R.free.marketing.cups) + " cup gratis + biaya " + rp(R.kasMarketing)) +
-      kpi("Jatah Fitri & musyrif", rp(R.free.fitri.hpp + R.free.musyrif.hpp), num(R.free.fitri.cups + R.free.musyrif.cups) + " cup gratis, sebesar HPP") +
+      kpi("Privilege tim outlet & reward musyrif", rp(R.free.fitri.hpp + R.free.musyrif.hpp), num(R.free.fitri.cups + R.free.musyrif.cups) + " cup gratis, sebesar HPP") +
       kpi("Laba operasional", rp(R.labaOp), "margin − investor − pool − beban", R.labaOp < 0 ? "k-neg" : "") +
       kpi("Laba bersih usaha", rp(R.labaBersih), "setelah biaya tetap " + rp(S.biaya_tetap), R.labaBersih < 0 ? "k-neg" : "k-pos");
 
@@ -379,9 +383,10 @@
   });
 
   // ---------------------------------------------------------------
-  // PROGRAM: jatah Fitri, Dopa Fams, reward musyrif, marketing
+  // PROGRAM: privilege Fitri, Dopa Fams, reward musyrif, marketing
   // ---------------------------------------------------------------
   function renderProgram() {
+    renderPndi();
     const { start, end } = F.monthBounds(ym);
     const all = window.DopaProg.list(start, end);
     const of = (t) => all.filter((i) => Store.tipeOf(i) === t);
@@ -393,8 +398,8 @@
     const fams = of("fams"), mk = of("marketing");
     const kas = exp.reduce((s, x) => s + Number(x.amount), 0);
     $("progKpis").innerHTML =
-      kpi("Jatah Fitri", of("fitri").length + " cup", cost("fitri")) +
-      kpi("Dopa Fams", fams.length + " cup", "dibayar " + rp(fams.reduce((s, i) => s + i.price, 0))) +
+      kpi("Privilege tim outlet (Fitri)", of("fitri").length + " cup", cost("fitri")) +
+      kpi("Privilege Dopa Fams", fams.length + " cup", "dibayar " + rp(fams.reduce((s, i) => s + i.price, 0))) +
       kpi("Reward musyrif", of("musyrif").length + " cup", cost("musyrif")) +
       kpi("Marketing", mk.length + " cup", (own ? "HPP " + rp(R.free.marketing.hpp) + " · " : "") + "biaya " + rp(kas), "k-orange");
     $("expList").innerHTML = exp.length ? exp.map((x) => '<li class="buy-row"><div><b>' + U.esc(x.name) + "</b><small>" + U.esc(U.fmtDateShort(U.parseYMD(x.exp_date))) + (x.note ? " · " + U.esc(x.note) : "") +
@@ -409,6 +414,20 @@
       U.esc(U.fmtDateShort(i.created_at)), U.esc(M.PROGRAM.LABEL[i.tipe]), U.esc(i.penerima || "-"), U.esc(i.menu_name) + ' <small class="muted">' + U.esc(M.sizeLabel(i)) + "</small>", U.esc(i.catatan || "-"),
     ]));
   }
+  function renderPndi() {
+    const s = window.DopaPndiSync.state();
+    $("pndiBox").innerHTML = "<p class=\"muted\">Pesanan harian di Dashboard PNDI mulai " + U.esc(U.fmtDateLong(U.parseYMD(window.DopaPndiSync.START))) + " otomatis masuk omzet dan stok.</p>" +
+      (s.code === "ok" ? "<p><b>Tersambung.</b> " + num(s.cups) + " cup, terakhir dicek " + U.fmtTime(s.at) + ".</p>"
+        : "<p><b>" + U.esc(s.msg) + "</b></p>" + (s.code === "login" ? '<p><a href="../dopamilk-dashboard/mitra.html">Buka Dashboard PNDI untuk login</a></p>' : "")) +
+      (s.unmapped.length ? "<p class=\"neg\">Menu yang belum dikenali (omzet masuk, stok belum terpotong): " + s.unmapped.map(U.esc).join(", ") + "</p>" : "");
+  }
+  window.DopaPndiSync.onDone(() => render());
+  $("btnPndi").addEventListener("click", async () => {
+    $("btnPndi").disabled = true;
+    const s = await window.DopaPndiSync.sync();
+    $("btnPndi").disabled = false;
+    toast(s.code === "ok" ? "Pesanan PNDI sudah diperbarui." : s.msg, s.code !== "ok");
+  });
   $("expDate").value = U.todayYMD();
   $("expForm").addEventListener("submit", (e) => {
     e.preventDefault();

@@ -62,7 +62,7 @@
         ["Pool manajer", "- " + rp(R.pool), S.pool_pct + "% × total omzet · " + rp(R.poolPerManajer) + " per manajer (" + S.jumlah_manajer + " orang)"],
         ["Beban marketing", "- " + rp(R.bebanMarketing), n0(R.free.marketing.cups) + " cup gratis (HPP " + rp(R.free.marketing.hpp) + ") + biaya " + rp(R.kasMarketing)],
         ["Reward musyrif", "- " + rp(R.free.musyrif.hpp), n0(R.free.musyrif.cups) + " cup gratis, sebesar HPP"],
-        ["Jatah Fitri", "- " + rp(R.free.fitri.hpp), n0(R.free.fitri.cups) + " cup gratis, sebesar HPP"],
+        ["Privilege tim outlet (Fitri)", "- " + rp(R.free.fitri.hpp), n0(R.free.fitri.cups) + " cup gratis, sebesar HPP"],
         ["Laba operasional", rp(R.labaOp), "margin - investor - pool - beban di atas"],
         ["Biaya tetap", "- " + rp(S.biaya_tetap), "sewa, gaji pokok, utilitas"],
       ],

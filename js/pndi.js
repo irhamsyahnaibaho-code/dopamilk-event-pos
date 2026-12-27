@@ -31,7 +31,7 @@
     return !!(data && data.session);
   }
 
-  // { reward: [musyrif yang punya sisa jatah], voucher: [voucher belum dipakai & belum kedaluwarsa] }
+  // { reward: [musyrif yang punya sisa reward], voucher: [voucher belum dipakai & belum kedaluwarsa] }
   async function load() {
     if (!(await loggedIn())) { const e = new Error("Login dulu di Dashboard PNDI."); e.code = "login"; throw e; }
     if ((await run(client().rpc("is_admin_dopa"))) !== true) throw new Error("Akun ini belum punya akses Dashboard PNDI. Hubungi Tim IT.");
@@ -60,16 +60,16 @@
 
   // satu cup diambil langsung. Hasil: ref untuk disimpan di pesanan kasir
   async function klaim(r) {
-    if ((await sisa(r.penugasan_id)) < 1) throw new Error("Jatah musyrif ini sudah habis. Buka ulang daftarnya.");
+    if ((await sisa(r.penugasan_id)) < 1) throw new Error("Reward musyrif ini sudah habis. Buka ulang daftarnya.");
     const d = await run(client().from("pndi_reward").insert({ penugasan_id: r.penugasan_id, jumlah_cup: 1, jenis: "Klaim langsung" }).select("id"));
     if (!d.length) throw new Error("Klaim tidak tersimpan di Dashboard PNDI.");
     return "klaim:" + d[0].id;
   }
 
-  // sisa jatah disimpan jadi voucher, satu kode per cup (masa berlaku 1 bulan)
+  // sisa reward disimpan jadi voucher, satu kode per cup (masa berlaku 1 bulan)
   async function jadikanVoucher(r) {
     const n = await sisa(r.penugasan_id);
-    if (n < 1) throw new Error("Jatah musyrif ini sudah habis. Buka ulang daftarnya.");
+    if (n < 1) throw new Error("Reward musyrif ini sudah habis. Buka ulang daftarnya.");
     const exp = new Date(); const day = exp.getDate();
     exp.setMonth(exp.getMonth() + 1);
     if (exp.getDate() !== day) exp.setDate(0); // 31 Jan -> akhir Feb
@@ -102,15 +102,35 @@
     }
   }
 
-  // pesanan dibatalkan di kasir -> jatah / voucher dikembalikan
+  // pesanan dibatalkan di kasir -> reward / voucher dikembalikan
   async function batal(ref) {
     const [jenis, id] = String(ref || "").split(/:(.*)/);
     if (!id) return;
     const T = client().from("pndi_reward");
     const d = await run(jenis === "klaim" ? T.delete().eq("id", id).select("id") : T.update({ dipakai: false }).eq("id", id).select("id"));
-    // klaim yang sudah dihapus dari Dashboard PNDI berarti jatahnya memang sudah kembali
-    if (!d.length && !(await loggedIn())) throw new Error("Login dulu di Dashboard PNDI untuk membatalkan jatah musyrif.");
+    // klaim yang sudah dihapus dari Dashboard PNDI berarti reward-nya memang sudah kembali
+    if (!d.length && !(await loggedIn())) throw new Error("Login dulu di Dashboard PNDI untuk membatalkan reward musyrif.");
   }
 
-  window.DopaPndi = { load, klaim, jadikanVoucher, tukar, batal };
+  // pesanan harian sejak tanggal tertentu, beserta menu dan nama musyrif
+  async function orders(since) {
+    if (!(await loggedIn())) { const e = new Error("Login dulu di Dashboard PNDI."); e.code = "login"; throw e; }
+    // wajib dicek: tanpa akses, server mengirim daftar KOSONG dan semua pesanan akan terlihat seperti dihapus
+    if ((await run(client().rpc("is_admin_dopa"))) !== true) throw new Error("Akun ini belum punya akses Dashboard PNDI. Hubungi Tim IT.");
+    const all = async (q) => {
+      const out = [];
+      for (let from = 0; ; from += 1000) {
+        const part = await run(q().range(from, from + 999));
+        out.push(...part);
+        if (part.length < 1000) return out;
+      }
+    };
+    const info = await all(() => client().from("pndi_rekap_reward").select("penugasan_id,gelombang,halaqoh,musyrif").order("penugasan_id"));
+    const menus = await all(() => client().from("dopa_menu").select("id,nama,harga").order("id"));
+    if (!menus.length) throw new Error("Daftar menu PNDI kosong. Coba lagi nanti.");
+    const list = await all(() => client().from("pndi_pesanan").select("*").gte("tanggal", since).order("id"));
+    return { info, menus, orders: list };
+  }
+
+  window.DopaPndi = { orders, load, klaim, jadikanVoucher, tukar, batal };
 })();

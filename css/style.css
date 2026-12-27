@@ -545,7 +545,7 @@ select:focus, input[type="number"]:focus, input[type="month"]:focus { border-col
 
 
 /* =====================================================================
-   PEMBAYARAN OUTLET (ShopeeFood / GoFood), JATAH & CUP GRATIS
+   PEMBAYARAN OUTLET (ShopeeFood / GoFood), PRIVILEGE & CUP GRATIS
    ===================================================================== */
 :root { --shopee: #d64a20; --gofood: #00803c; --prog: #7a2e8e; }
 .pay-btn[data-pay="shopee"].active { background: var(--shopee); border-color: var(--shopee); color: #fff; }
@@ -603,4 +603,10 @@ body.mode-reg .btn-large:not(.btn-one) { opacity: .35; }
   .bb-row .btn, .bb-row .promo-btn { font-size: .85rem; padding: 4px; }
   #btnHistory { padding-left: 4px; padding-right: 4px; }
   .rk-long { display: none; }
+}
+
+.pay-chip.belum, .rk-pay.belum { background: #a35a00; }
+@media (max-width: 599px) {
+  .bottombar .bb-row { grid-template-columns: minmax(0, .85fr) minmax(0, 1.1fr) minmax(0, 1.4fr) minmax(0, .85fr); }
+  #histBadge { margin-left: 2px; }
 }

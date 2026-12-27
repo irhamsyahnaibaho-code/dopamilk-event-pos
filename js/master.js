@@ -167,21 +167,22 @@
   const PROMOS = [{ id: "v10", label: "Voucher 10%", percent: 10 }];
 
   // ---------- Metode pembayaran ----------
-  // kinds: hanya muncul di jenis sesi itu. "gratis" otomatis untuk cup jatah/marketing.
+  // kinds: hanya muncul di jenis sesi itu. "gratis" otomatis untuk cup privilege/marketing.
   const PAYMENTS = [
     { id: "cash", label: "Cash" },
     { id: "qris", label: "QRIS" },
     { id: "shopee", label: "ShopeeFood", short: "Shopee", kinds: ["outlet"] },
     { id: "gofood", label: "GoFood", kinds: ["outlet"] },
+    { id: "belum", label: "Belum bayar", kinds: [] }, // pesanan PNDI yang belum lunas
     { id: "gratis", label: "Gratis", kinds: [] },
   ];
 
-  // ---------- Program jatah & cup gratis ----------
+  // ---------- Program privilege & cup gratis ----------
   const PROGRAM = {
     FITRI_PER_PEKAN: 1,
     FAMS: ["Irham", "Hanif", "Apis", "Anye", "Fitri", "Tania"],
     FAMS_HARGA: 6000,
-    LABEL: { fitri: "Jatah Fitri", fams: "Dopa Fams", musyrif: "Reward musyrif", marketing: "Marketing" },
+    LABEL: { fitri: "Privilege tim outlet (Fitri)", fams: "Privilege Dopa Fams", musyrif: "Reward musyrif", marketing: "Marketing" },
   };
 
   // ---------- Parameter keuangan bawaan (bisa diubah di Admin > Pengaturan) ----------

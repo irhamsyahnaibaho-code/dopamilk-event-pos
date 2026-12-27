@@ -152,7 +152,7 @@
 
   // menu: item dari DOPA_MASTER.menuFor(tier) (sudah berisi price & large) ;
   // size: "R" | "L" ; promo: { label, percent } atau kosong ;
-  // prog: { tipe, penerima, catatan, ref, harga } untuk jatah/marketing (menggantikan promo)
+  // prog: { tipe, penerima, catatan, ref, harga } untuk privilege/marketing (menggantikan promo)
   function addItem(eventId, menu, size, payment, promo, prog) {
     const gross = size === "L" && menu.large != null ? menu.large : menu.price;
     const d = prog
@@ -237,6 +237,28 @@
 
   const voidItem = (id) => setVoided(id, true);
   const restoreItem = (id) => setVoided(id, false);
+
+  // ---------- dipakai pndi-sync.js: simpan banyak baris sekaligus, hanya yang berubah ----------
+  function putSession(ev) {
+    const cur = getEvent(ev.id), now = U.nowISO();
+    if (cur) Object.assign(cur, ev, { updated_at: now, _dirty: true });
+    else events.push(Object.assign({ created_at: now }, ev, { updated_at: now, _dirty: true }));
+    commit("event");
+  }
+  function putItems(rows) {
+    const idx = {}, now = U.nowISO();
+    items.forEach((i) => { idx[i.id] = i; });
+    let n = 0;
+    rows.forEach((r) => {
+      const cur = idx[r.id];
+      if (!cur) { items.push(Object.assign({}, r, { updated_at: now, _dirty: true })); n++; return; }
+      if (cur.voided && r.voided) return;
+      const beda = Object.keys(r).some((k) => k === "created_at" ? t(cur[k]) !== t(r[k]) : k !== "voided_at" && (cur[k] == null ? null : cur[k]) !== (r[k] == null ? null : r[k]));
+      if (beda) { Object.assign(cur, r, { updated_at: now, _dirty: true }); n++; }
+    });
+    if (n) commit("item");
+    return n;
+  }
 
   // tombol "−" di tile: batalkan pesanan TERAKHIR dari menu itu
   function lastOf(eventId, menuId) {
@@ -395,7 +417,7 @@
   window.DopaStore = {
     onChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     listEvents, getEvent, createEvent, updateEvent, deleteEvent,
-    itemsOf, addItem, voidItem, restoreItem, lastOf, stats, payOf, tipeOf, isFree, discOf, setPayment, togglePayment, setDiscount,
+    putSession, putItems, itemsOf, addItem, voidItem, restoreItem, lastOf, stats, payOf, tipeOf, isFree, discOf, setPayment, togglePayment, setDiscount,
     unsynced, pendingCount, mergeRemote, mergeRemoteMany, applyPushResult,
     getActiveId, setActiveId,
     listOf, putRow, removeRow, getSetting, setSetting, allItems, allEvents,

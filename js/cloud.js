@@ -306,6 +306,7 @@
     syncNow,
     getState,
     hasSession: () => !!session,
+    ready: () => lastOkAt > 0, // data dari cloud sudah pernah terambil lengkap di sesi ini
     // admin = boleh lihat keuangan, stok, belanja. Mode lokal (tanpa Supabase) dianggap admin.
     isAdmin: () => (!enabled ? true : !!session && isAdmin),
     // tim: semua akun login boleh buka Stok & Belanja

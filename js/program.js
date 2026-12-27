@@ -1,5 +1,5 @@
 // =====================================================================
-// PROGRAM - aturan jatah & cup gratis (dipakai kasir dan admin)
+// PROGRAM - aturan privilege & cup gratis (dipakai kasir dan admin)
 //   fitri     : 1 cup reguler gratis per pekan (Senin-Minggu)
 //   fams      : Dopa Fams, semua varian Reguler/Large harga khusus, sukarela
 //   musyrif   : 1 cup reguler gratis tiap 7 cup terjual (dihitung di Dashboard PNDI)
@@ -38,8 +38,8 @@
     const rec = M.recipeOf(menuId, size);
     const cat = rec ? rec.cat : "";
     if (tipe === "fitri" || tipe === "musyrif") {
-      if (cat !== "cup") return "Jatah ini hanya untuk cup Reguler.";
-      if (size === "L") return "Jatah ini hanya untuk ukuran Reguler, bukan Large.";
+      if (cat !== "cup") return "Privilege ini hanya untuk cup Reguler.";
+      if (size === "L") return "Privilege ini hanya untuk ukuran Reguler, bukan Large.";
     }
     if (tipe === "fams" && cat === "liter") return "Harga Dopa Fams berlaku untuk cup, bukan botol 1 Liter.";
     return "";

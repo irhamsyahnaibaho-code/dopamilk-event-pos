@@ -123,7 +123,7 @@
       </div>
     </section>
 
-    <!-- ===== Program: jatah, reward, marketing ===== -->
+    <!-- ===== Program: privilege, reward, marketing ===== -->
     <section id="tab-program" class="tabpane hidden">
       <div class="month-bar">
         <button type="button" class="icon-btn mnav" data-mnav="-1" aria-label="Bulan sebelumnya">&#8249;</button>
@@ -131,10 +131,11 @@
         <button type="button" class="icon-btn mnav" data-mnav="1" aria-label="Bulan berikutnya">&#8250;</button>
       </div>
       <div id="progKpis" class="kpis"></div>
+      <div class="panel" style="margin-bottom:14px"><h3>Pesanan PNDI &rarr; Kasir</h3><div id="pndiBox"></div><button type="button" id="btnPndi" class="btn btn-ghost btn-small" style="margin-top:8px">Perbarui sekarang</button></div>
       <div class="adm-grid">
         <div class="panel">
           <h3>Catat biaya marketing</h3>
-          <p class="muted">Untuk biaya berupa uang: iklan, endorse, cetak. Cup gratis dicatat di kasir lewat tombol Jatah.</p>
+          <p class="muted">Untuk biaya berupa uang: iklan, endorse, cetak. Cup gratis dicatat di kasir lewat tombol Privilege.</p>
           <form id="expForm" class="buy-form" autocomplete="off">
             <label class="field"><span>Tanggal</span><input id="expDate" type="date" required></label>
             <label class="field"><span>Untuk apa</span><input id="expName" type="text" maxlength="80" required placeholder="mis. Endorse @kulinerjogja"></label>
@@ -144,8 +145,8 @@
           </form>
         </div>
         <div class="panel"><h3>Biaya marketing bulan ini</h3><ul id="expList" class="buy-list"></ul></div>
-        <div class="panel"><h3>Dopa Fams per orang</h3><div id="famsTable"></div></div>
-        <div class="panel"><h3>Jatah Fitri</h3><div id="fitriTable"></div></div>
+        <div class="panel"><h3>Privilege Dopa Fams per orang</h3><div id="famsTable"></div></div>
+        <div class="panel"><h3>Privilege tim outlet (Fitri)</h3><div id="fitriTable"></div></div>
         <div class="panel panel-wide"><h3>Cup gratis: musyrif &amp; marketing</h3><div id="freeTable"></div></div>
       </div>
     </section>
@@ -220,6 +221,8 @@
   <script src="js/store.js"></script>
   <script src="js/cloud.js"></script>
   <script src="js/program.js"></script>
+  <script src="js/pndi.js"></script>
+  <script src="js/pndi-sync.js"></script>
   <script src="js/finance.js"></script>
   <script src="js/admin-pdf.js"></script>
   <script src="js/admin.js"></script>

@@ -75,6 +75,7 @@
     <div class="col-list">
       <div class="list-head">
         <h3 class="section-title">Sesi sebelumnya</h3>
+        <a id="btnAll" class="btn btn-ghost btn-small hidden" href="../dopamilk-dashboard/dopa.html#kasir">Buka satu layar &rarr;</a>
         <a id="btnAdmin" class="btn btn-ghost btn-small hidden" href="admin.html">Admin: stok &amp; keuangan &rarr;</a>
       </div>
       <div id="kindFilter" class="filter-chips" role="group" aria-label="Saring jenis sesi">
@@ -116,7 +117,7 @@
         <div class="pay-toggle" role="group" aria-label="Metode pembayaran untuk tap berikutnya">
         </div>
         <div class="promo-wrap" data-promo-root role="group" aria-label="Potongan untuk tap berikutnya"></div>
-        <button type="button" class="prog-btn" data-open-prog aria-haspopup="dialog">Jatah &amp; cup gratis</button>
+        <button type="button" class="prog-btn" data-open-prog aria-haspopup="dialog">Privilege &amp; cup gratis</button>
       </div>
       <label class="check"><input type="checkbox" id="chkSideVoided"> <span>Tampilkan yang dibatalkan</span></label>
       <ul id="sideList" class="hist-list"></ul>
@@ -134,7 +135,7 @@
     </div>
     <div class="bb-row">
       <button type="button" id="btnPromo" class="promo-btn" aria-haspopup="dialog">Promo</button>
-      <button type="button" class="promo-btn prog-btn" data-open-prog aria-haspopup="dialog">Jatah</button>
+      <button type="button" class="promo-btn prog-btn" data-open-prog aria-haspopup="dialog">Privilege</button>
       <button id="btnHistory" class="btn btn-ghost" type="button">Riwayat <span id="histBadge" class="badge">0</span></button>
       <button id="btnRekap" class="btn btn-primary" type="button">Rekap<span class="rk-long"> &amp; PDF</span></button>
     </div>
@@ -153,15 +154,15 @@
     </div>
   </div>
 
-  <!-- ===== Jatah & cup gratis ===== -->
-  <div id="modalProg" class="modal hidden" role="dialog" aria-modal="true" aria-label="Jatah dan cup gratis">
+  <!-- ===== Privilege & cup gratis ===== -->
+  <div id="modalProg" class="modal hidden" role="dialog" aria-modal="true" aria-label="Privilege dan cup gratis">
     <div class="sheet sheet-prog">
       <div class="sheet-head">
-        <div><h2>Jatah &amp; cup gratis</h2><div class="muted">Pilih penerimanya, lalu tap menu seperti biasa.</div></div>
+        <div><h2>Privilege &amp; cup gratis</h2><div class="muted">Pilih penerimanya, lalu tap menu seperti biasa.</div></div>
         <button class="icon-btn" data-close aria-label="Tutup">&#10005;</button>
       </div>
       <div id="progTabs" class="seg seg-4" role="group" aria-label="Pilih program">
-        <button type="button" class="seg-btn" data-pt="fitri">Fitri</button>
+        <button type="button" class="seg-btn" data-pt="fitri">Tim outlet</button>
         <button type="button" class="seg-btn" data-pt="fams">Dopa Fams</button>
         <button type="button" class="seg-btn" data-pt="musyrif">Musyrif</button>
         <button type="button" class="seg-btn" data-pt="marketing">Marketing</button>
@@ -245,6 +246,7 @@
   <script src="js/cloud.js"></script>
   <script src="js/program.js"></script>
   <script src="js/pndi.js"></script>
+  <script src="js/pndi-sync.js"></script>
   <script src="js/pdf.js"></script>
   <script src="js/app.js"></script>
 </body>

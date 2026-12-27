@@ -29,6 +29,7 @@
     modalLogin: $("modalLogin"), loginForm: $("loginForm"), inpEmail: $("inpEmail"), inpPass: $("inpPass"), loginErr: $("loginErr"), btnLogin: $("btnLogin"),
   };
 
+  const PSync = window.DopaPndiSync; // sesi "Pesanan PNDI" dikelola otomatis, hanya bisa dilihat di sini
   let currentId = null; // id event yang sedang dibuka (null = layar daftar event)
   let lastCups = null;
   let lastRev = null;
@@ -136,7 +137,7 @@
   renderPromo();
 
   // ---------------------------------------------------------------
-  // Jatah & cup gratis. prog = mode untuk tap berikutnya:
+  // Privilege & cup gratis. prog = mode untuk tap berikutnya:
   // { tipe, penerima, catatan, harga, left, take } ; left = sisa cup, take() = urusan ke PNDI
   // ---------------------------------------------------------------
   const PG = window.DopaProg;
@@ -186,9 +187,9 @@
     if (progTab === "fitri") {
       const used = PG.fitriUsed();
       const left = PG.fitriLeft();
-      box.innerHTML = "<p>1 cup gratis per pekan, semua varian ukuran Reguler. Pekan dihitung Senin sampai Minggu.</p>" +
+      box.innerHTML = "<p>Untuk Fitri sebagai tim outlet: 1 cup gratis per pekan, semua varian ukuran Reguler. Pekan dihitung Senin sampai Minggu.</p>" +
         '<div class="prog-status ' + (left ? "ok" : "no") + '">' + (left ? "Pekan ini belum diambil" : "Pekan ini sudah diambil: " + used.map((i) => U.esc(i.menu_name) + ", " + dayOf(i.created_at)).join("; ")) + "</div>" +
-        '<button type="button" class="btn btn-primary btn-big" data-pg="fitri"' + (left ? "" : " disabled") + ">Pakai jatah Fitri</button>";
+        '<button type="button" class="btn btn-primary btn-big" data-pg="fitri"' + (left ? "" : " disabled") + ">Pakai privilege tim outlet</button>";
     } else if (progTab === "fams") {
       box.innerHTML = "<p>Harga khusus <b>" + U.rupiah(M.PROGRAM.FAMS_HARGA) + "</b> untuk semua varian, Reguler maupun Large. Isi jumlah cup, lalu pilih namanya.</p>" + qtyField("famsQty") +
         '<div class="fams-grid">' + M.PROGRAM.FAMS.map((n) => {
@@ -207,7 +208,7 @@
 
   function renderMusyrif(box) {
     const q = $("msQ") ? $("msQ").value : "";
-    let html = "<p>1 cup Reguler gratis tiap 7 cup terjual. Jatahnya dihitung otomatis dari pesanan di Dashboard PNDI.</p>";
+    let html = "<p>1 cup Reguler gratis tiap 7 cup terjual. Reward-nya dihitung otomatis dari pesanan di Dashboard PNDI.</p>";
     if (pndiBusy) html += '<div class="prog-status">Mengambil data dari Dashboard PNDI…</div>';
     else if (pndiErr) {
       html += '<div class="prog-status no">' + U.esc(pndiErr.message) + "</div>" +
@@ -229,10 +230,10 @@
     const who = (r) => "Gel " + U.esc(r.gelombang) + " · Halaqoh " + U.esc(r.halaqoh);
     const rw = pndiData.reward.map((r, i) => ({ r, i })).filter(({ r }) => hit(r.musyrif, r.halaqoh, "gel " + r.gelombang));
     const vc = pndiData.voucher.map((v, i) => ({ v, i })).filter(({ v }) => hit(v.kode_voucher, v.info.musyrif, v.info.halaqoh));
-    $("msList").innerHTML = "<h3>Jatah yang bisa diambil</h3>" +
+    $("msList").innerHTML = "<h3>Reward yang bisa diambil</h3>" +
       (rw.length ? rw.map(({ r, i }) => '<div class="ms-row"><div><b>' + U.esc(r.musyrif) + "</b><small>" + who(r) + " · " + r.total_cup + " cup terjual</small></div>" +
         '<span class="ms-n">' + r.reward_sisa + ' cup</span><div class="ms-act"><button type="button" class="btn btn-primary" data-pg="klaim" data-i="' + i + '">Ambil 1 cup</button>' +
-        '<button type="button" class="btn btn-ghost" data-pg="voucher" data-i="' + i + '">Jadikan voucher</button></div></div>').join("") : '<p class="muted">Tidak ada jatah yang cocok.</p>') +
+        '<button type="button" class="btn btn-ghost" data-pg="voucher" data-i="' + i + '">Jadikan voucher</button></div></div>').join("") : '<p class="muted">Tidak ada reward yang cocok.</p>') +
       "<h3>Voucher yang masih berlaku</h3>" +
       (vc.length ? vc.map(({ v, i }) => '<div class="ms-row"><div><b>' + U.esc(v.kode_voucher) + "</b><small>" + U.esc(v.info.musyrif || "Musyrif") + (v.berlaku_sampai ? " · sampai " + U.esc(U.fmtDateShort(U.parseYMD(String(v.berlaku_sampai).slice(0, 10)))) : "") + "</small></div>" +
         '<span class="ms-n">' + v.jumlah_cup + ' cup</span><div class="ms-act"><button type="button" class="btn btn-primary" data-pg="tukar" data-i="' + i + '">Tukar 1 cup</button></div></div>').join("") : '<p class="muted">Tidak ada voucher yang cocok.</p>');
@@ -279,7 +280,7 @@
       startProg({ tipe: "musyrif", penerima: v.info.musyrif || "Musyrif", catatan: "Voucher " + v.kode_voucher, harga: 0, left: 1, take: () => Pndi.tukar(v) });
     } else if (act === "voucher") {
       const r = pndiData.reward[b.dataset.i];
-      if (!confirm("Simpan " + r.reward_sisa + " cup jatah " + r.musyrif + " jadi voucher yang berlaku 1 bulan?")) return;
+      if (!confirm("Simpan " + r.reward_sisa + " cup reward " + r.musyrif + " jadi voucher yang berlaku 1 bulan?")) return;
       b.disabled = true;
       try {
         const v = await Pndi.jadikanVoucher(r);
@@ -289,7 +290,7 @@
     }
   });
 
-  // membatalkan pesanan; jatah musyrif dikembalikan dulu ke Dashboard PNDI
+  // membatalkan pesanan; reward musyrif dikembalikan dulu ke Dashboard PNDI
   async function voidIt(it) {
     if (Store.tipeOf(it) === "musyrif" && it.ref) {
       if (tapBusy) return false;
@@ -303,9 +304,9 @@
     return true;
   }
   function restoreIt(it) {
-    if (Store.tipeOf(it) === "musyrif") { showToast({ msg: "Jatahnya sudah dikembalikan. Catat ulang lewat tombol Jatah.", isErr: true }); return; }
+    if (Store.tipeOf(it) === "musyrif") { showToast({ msg: "Reward-nya sudah dikembalikan. Catat ulang lewat tombol Privilege.", isErr: true }); return; }
     if (Store.tipeOf(it) === "fitri" && PG.fitriUsed(it.created_at).length >= M.PROGRAM.FITRI_PER_PEKAN) {
-      showToast({ msg: "Jatah Fitri di pekan itu sudah dipakai.", isErr: true });
+      showToast({ msg: "Privilege tim outlet (Fitri) di pekan itu sudah dipakai.", isErr: true });
       return;
     }
     Store.restoreItem(it.id);
@@ -478,7 +479,7 @@
           '<div class="ev-actions">' +
           '<button class="btn btn-primary" data-ev="open" type="button">' + (closed ? "Lihat" : "Lanjut catat") + "</button>" +
           '<button class="btn btn-ghost" data-ev="pdf" type="button">PDF</button>' +
-          '<button class="btn btn-danger" data-ev="del" type="button" aria-label="Hapus event">Hapus</button>' +
+          (PSync.isPndi(ev) ? "" : '<button class="btn btn-danger" data-ev="del" type="button" aria-label="Hapus event">Hapus</button>') +
           "</div></li>"
         );
       })
@@ -669,6 +670,9 @@
     el.histBadge.textContent = s.cups;
     const closed = ev.status === "closed";
     el.closedBanner.classList.toggle("hidden", !closed);
+    const auto = PSync.isPndi(ev);
+    el.closedBanner.querySelector("span").textContent = auto ? "Otomatis dari Dashboard PNDI. Ubah atau hapus pesanannya di sana." : "Sesi ini sudah ditutup (hanya bisa dilihat).";
+    el.btnReopen.classList.toggle("hidden", auto);
     el.viewOrder.classList.toggle("readonly", closed);
 
     if (!el.modalHistory.classList.contains("hidden")) renderHistory();
@@ -726,11 +730,11 @@
     }
   });
 
-  // tap menu saat mode jatah/marketing aktif
+  // tap menu saat mode privilege/marketing aktif
   async function tapProg(tile, menu, size, unit) {
     if (tapBusy) return;
     const p = prog, sess = currentId;
-    const no = PG.reject(p.tipe, menu.id, size) || (p.tipe === "fitri" && !PG.fitriLeft() ? "Jatah Fitri pekan ini sudah dipakai." : "");
+    const no = PG.reject(p.tipe, menu.id, size) || (p.tipe === "fitri" && !PG.fitriLeft() ? "Privilege tim outlet (Fitri) pekan ini sudah dipakai." : "");
     if (no) { showToast({ msg: no, isErr: true }); return; }
     let ref = null;
     if (p.take) {
@@ -800,6 +804,7 @@
         const dd = Store.discOf(it);
         const hasD = dd.pct > 0 || dd.amount > 0;
         const dlabel = ty !== "jual" ? PLABEL[ty] + (it.penerima && ty !== "fitri" ? ": " + it.penerima : "") : hasD ? (dd.label || "Diskon " + dd.pct + "%") : "+ Promo";
+        const buyer = String(it.ref || "").startsWith("pesanan:") && it.penerima ? '<span class="disc-chip">' + U.esc(it.penerima) + "</span>" : "";
         const dchip = closed || it.voided || ty !== "jual"
           ? (hasD ? '<span class="disc-chip on">' + U.esc(dlabel) + "</span>" : "")
           : '<button type="button" class="disc-chip' + (hasD ? " on" : "") + '" data-h="disc" data-id="' + it.id + '" aria-label="Ganti potongan">' + U.esc(dlabel) + "</button>";
@@ -808,7 +813,7 @@
           '<div><span class="h-no">#' + no + '</span><span class="h-time">' + U.fmtTime(it.created_at) + "</span></div>" +
           '<div class="h-info"><b>' + U.esc(it.menu_name) + "</b><small>" + U.esc(M.sizeLabel(it)) + ' · <span class="nw">' + (hasD ? "<s>" + U.rupiah(it.price + dd.amount) + "</s>" : "") + U.rupiah(it.price) + "</span>" +
           (it.voided ? " · batal " + (it.voided_at ? U.fmtTime(it.voided_at) : "") : "") + "</small>" +
-          '<div class="h-tags">' + chip + dchip + (dup ? '<span class="h-warn">⚠ mirip dobel</span>' : "") + "</div></div>" +
+          '<div class="h-tags">' + chip + dchip + buyer + (dup ? '<span class="h-warn">⚠ mirip dobel</span>' : "") + "</div></div>" +
           act + "</li>"
         );
       })
@@ -882,7 +887,7 @@
     }
     const pr = Object.values(s.prog);
     $("rkProg").classList.toggle("hidden", !pr.length);
-    $("rkProg").innerHTML = pr.length ? "<b>Jatah &amp; cup gratis</b>" + pr.map((g) => "<small>" + PLABEL[g.tipe] + ": " + g.cups + " cup" +
+    $("rkProg").innerHTML = pr.length ? "<b>Privilege &amp; cup gratis</b>" + pr.map((g) => "<small>" + PLABEL[g.tipe] + ": " + g.cups + " cup" +
       (g.tipe === "fams" ? ", dibayar " + U.rupiah(g.paid) + " (sudah masuk omset)" : ", senilai " + U.rupiah(g.nilai)) + "</small>").join("") : "";
     el.rkMeta.textContent = s.first
       ? "Order pertama " + U.fmtTime(s.first) + " · terakhir " + U.fmtTime(s.last) + " · Regular " + s.regular + " / Large " + s.large
@@ -956,6 +961,7 @@
   if (resume && Store.getEvent(resume) && !Store.getEvent(resume).deleted) openEvent(resume);
   else showEvents();
 
+  if (window.self === window.top) $("btnAll").classList.remove("hidden"); // sudah di dalam halaman satu layar? tidak perlu
   Cloud.onState(renderAccount_admin);
   Cloud.init().then(() => {
     if (Cloud.enabled && !Cloud.hasSession() && navigator.onLine) openLogin();

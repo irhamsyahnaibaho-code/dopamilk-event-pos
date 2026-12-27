@@ -76,7 +76,7 @@
     y += 30;
 
     // ----- Rekap per metode pembayaran -----
-    const PAYC = { cash: [47, 158, 91], qris: [112, 72, 232], shopee: [214, 74, 32], gofood: [0, 128, 60] };
+    const PAYC = { cash: [47, 158, 91], qris: [112, 72, 232], shopee: [214, 74, 32], gofood: [0, 128, 60], belum: [170, 90, 0] };
     const pays = window.DOPA_MASTER.PAYMENTS.filter((p) => p.id !== "gratis" && (!p.kinds || stats.byPay[p.id].cups));
     doc.setTextColor(...BLUE);
     doc.setFont("helvetica", "bold");
@@ -130,7 +130,7 @@
       y = doc.lastAutoTable.finalY + 10;
     }
 
-    // ----- Jatah & cup gratis (hanya kalau ada) -----
+    // ----- Privilege & cup gratis (hanya kalau ada) -----
     const progRows = Object.values(stats.prog);
     if (progRows.length) {
       const L = window.DOPA_MASTER.PROGRAM.LABEL;
@@ -138,7 +138,7 @@
       doc.setTextColor(...BLUE);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(12);
-      doc.text("Jatah & cup gratis", M, y);
+      doc.text("Privilege & cup gratis", M, y);
       doc.autoTable({
         startY: y + 3,
         margin: { left: M, right: M },
@@ -218,7 +218,7 @@
     doc.autoTable({
       startY: startY + 8,
       margin: { left: M, right: M, bottom: 18 },
-      head: [["No", "Jam", "Menu", "Ukuran", "Bayar", "Promo / jatah", "Harga", "Status"]],
+      head: [["No", "Jam", "Menu", "Ukuran", "Bayar", "Promo / privilege", "Harga", "Status"]],
       body: logRows.length ? logRows : [[{ content: "Belum ada pencatatan", colSpan: 8, styles: { halign: "center", textColor: GREY } }]],
       theme: "striped",
       styles: { fontSize: 8.5, cellPadding: 1.8 },
