@@ -1,7 +1,7 @@
 // Service worker: bikin aplikasi tetap bisa dibuka walau tidak ada sinyal di lokasi event.
 // Strategi: tampilkan dari cache dulu (cepat), perbarui cache di belakang layar.
 // Catatan: setelah kamu deploy versi baru, perubahan muncul pada pembukaan KEDUA.
-const CACHE = "dopa-pos-v15";
+const CACHE = "dopa-pos-v16";
 const SHELL = [
   "./", "index.html", "admin.html", "manifest.webmanifest",
   "css/style.css", "css/admin.css",
@@ -12,6 +12,7 @@ const SHELL = [
   "img/matcha-soft.jpg", "img/matcha-mild.jpg", "img/red-velvet.jpg", "img/taro-frost.jpg", "img/palm-sugar.jpg",
   "img/mango-mood.jpg", "img/grape-joy.jpg", "img/strawberry-crush.jpg", "img/green-glee.jpg", "img/lychee-lush.jpg",
   "img/coco-delight.jpg", "img/orange-splash.jpg", "img/guava-bliss.jpg", "img/milky-orange.jpg",
+  "img/original.jpg", "img/literori.jpg", "img/litersig.jpg",
 ];
 
 self.addEventListener("install", (e) => {

@@ -117,11 +117,11 @@
     { id: "palm-sugar", name: "Palm Sugar Latte", group: "coffee", img: "img/palm-sugar.jpg" },
   ]
     .concat(SIG.map(([id, name, best]) => ({ id, name, group: "signature", img: "img/" + id + ".jpg", best: !!best })))
-    .concat([{ id: "original", name: "Original Fresh Milk", group: "classic", img: "" }])
+    .concat([{ id: "original", name: "Original Fresh Milk", group: "classic", img: "img/original.jpg" }])
     .concat(SIG.map(([id, name]) => ({ id: "s14-" + id, name: name + " 14oz", group: "salman", img: "img/" + id + ".jpg", single: true, unit: "14oz" })))
     .concat([
-      { id: "liter-ori", name: "Dopamilk 1 Liter", group: "liter", img: "", single: true, unit: "1 Liter" },
-      { id: "liter-sig", name: "Dopamilk 1 Liter Signature", group: "liter", img: "", single: true, unit: "1 Liter" },
+      { id: "liter-ori", name: "Dopamilk 1 Liter", group: "liter", img: "img/literori.jpg", single: true, unit: "1 Liter" },
+      { id: "liter-sig", name: "Dopamilk 1 Liter Signature", group: "liter", img: "img/litersig.jpg", single: true, unit: "1 Liter" },
     ]);
 
   // ---------- Daftar harga per jenis lokasi ----------
