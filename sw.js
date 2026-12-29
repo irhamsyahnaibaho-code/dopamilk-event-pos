@@ -1,7 +1,7 @@
 // Service worker: bikin aplikasi tetap bisa dibuka walau tidak ada sinyal di lokasi event.
 // Strategi: tampilkan dari cache dulu (cepat), perbarui cache di belakang layar.
 // Catatan: setelah kamu deploy versi baru, perubahan muncul pada pembukaan KEDUA.
-const CACHE = "dopa-pos-v16";
+const CACHE = "dopa-pos-v17";
 const SHELL = [
   "./", "index.html", "admin.html", "manifest.webmanifest",
   "css/style.css", "css/admin.css",
@@ -15,8 +15,9 @@ const SHELL = [
   "img/original.jpg", "img/literori.jpg", "img/litersig.jpg",
 ];
 
+// cache "reload": ambil langsung dari server, bukan simpanan 10 menit browser yang bisa berisi versi lama.
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -32,7 +33,7 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== location.origin) return; // Supabase, Google Fonts: biarkan lewat jaringan biasa
   e.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => {
-      const net = fetch(req)
+      const net = (req.mode === "navigate" ? fetch(req) : fetch(req, { cache: "no-cache" }))
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
