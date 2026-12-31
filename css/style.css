@@ -3,10 +3,10 @@
   --cream: #f5f7fb;        /* dasar halaman */
   --cream-2: #edf0f7;
   --photo: #faf3eb;        /* latar foto produk */
-  --blue: #0b34bd;
+  --blue: #0F35BD;
   --blue-dark: #141b3c;
   --blue-wash: #eaf0ff;
-  --orange: #fab400;
+  --orange: #FFB300;
   --orange-dark: #8a5800;
   --ink: #141b3c;
   --muted: #5a6380;
@@ -340,7 +340,7 @@ input:focus { border-color: var(--blue); }
 /* =====================================================================
    PEMBAYARAN (Cash / QRIS)
    ===================================================================== */
-:root { --cash: #17855b; --qris: #0b34bd; --bottom-h: 0px; }
+:root { --cash: #17855b; --qris: #0F35BD; --bottom-h: 0px; }
 
 .pay-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pay-btn { border: 1px solid var(--line); background: #fff; color: var(--muted); border-radius: 14px; min-height: 50px; font-weight: 800; font-size: 1.05rem; letter-spacing: .5px; }
@@ -811,6 +811,6 @@ input:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var
 .ev:has(.chip-closed) .btn-primary { background: #fff; border-color: var(--line-2); color: var(--ink); }
 
 /* omzet: satu-satunya angka yang disorot, permintaan tim */
-.tot-rev, .rekap-big .rk-rev { background: #fab400 !important; }
+.tot-rev, .rekap-big .rk-rev { background: #FFB300 !important; }
 .tot-rev span, .tot-rev b, .tot-rev .pay-sum, .tot-rev .pay-sum *, .rekap-big .rk-rev span, .rekap-big .rk-rev b { color: #2d1d00 !important; }
 .tot-rev { border: 0 !important; border-radius: 10px !important; padding: 5px 14px !important; }

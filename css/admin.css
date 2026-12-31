@@ -223,4 +223,4 @@ details.panel > summary h3::after { content: "  ▾"; font-size: .8em; }
 @media (min-width: 900px) { .admin .tabs { margin-left: 0; } }
 
 /* omzet: satu-satunya angka yang disorot, permintaan tim */
-.kpi.k-omzet { background: #fab400; } .kpi.k-omzet span, .kpi.k-omzet small, .kpi.k-omzet b { color: #2d1d00; }
+.kpi.k-omzet { background: #FFB300; } .kpi.k-omzet span, .kpi.k-omzet small, .kpi.k-omzet b { color: #2d1d00; }

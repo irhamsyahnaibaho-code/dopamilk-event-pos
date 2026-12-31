@@ -8,7 +8,7 @@
   const M = window.DOPA_MASTER;
   const F = window.DopaFin;
   const Store = window.DopaStore;
-  const BLUE = [30, 77, 161], ORANGE = [247, 162, 27], CREAM = [250, 243, 234], GREY = [140, 140, 140], RED = [190, 40, 40];
+  const BLUE = [15, 53, 189], ORANGE = [255, 179, 0], CREAM = [250, 243, 234], GREY = [140, 140, 140], RED = [190, 40, 40];
   const rp = U.rupiah;
   const n0 = (x) => (x == null || !isFinite(x) ? "-" : Math.round(x).toLocaleString("id-ID"));
   const n1 = (x) => (x == null || !isFinite(x) ? "-" : (Math.round(x * 10) / 10).toLocaleString("id-ID"));

@@ -4,8 +4,8 @@
 // =====================================================================
 (function () {
   const U = window.DopaUtil;
-  const BLUE = [30, 77, 161];
-  const ORANGE = [247, 162, 27];
+  const BLUE = [15, 53, 189];
+  const ORANGE = [255, 179, 0];
   const CREAM = [250, 243, 234];
   const GREY = [140, 140, 140];
 
