@@ -103,8 +103,8 @@
     }
     if (!msg && !allowed(tab)) tab = "beli";
     document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("hidden", !allowed(b.dataset.tab)));
-    document.querySelector(".tb-title").textContent = Cloud.isAdmin() ? "Admin Dopamilk" : "Stok & Belanja Dopamilk";
-    document.querySelector(".tb-sub span").textContent = Cloud.isAdmin() ? "Stok · Belanja · Keuangan" : (Cloud.email() || "") + " · akun tim";
+    document.querySelector(".tb-title").textContent = Cloud.isAdmin() ? "Admin" : "Stok & belanja";
+    document.querySelector(".tb-sub span").textContent = Cloud.isAdmin() ? "" : "Akun tim " + (Cloud.email() || "");
     g.innerHTML = msg;
     g.classList.toggle("hidden", !msg);
     document.querySelectorAll(".tabpane").forEach((p) => p.classList.toggle("hidden", !!msg || p.id !== "tab-" + tab));
@@ -169,7 +169,7 @@
 
     $("kpis").innerHTML =
       kpi("Cup terjual", num(T.cups), R.payText(rp)) +
-      kpi("Omzet", rp(T.omzet), T.disc ? "sudah dipotong promo " + rp(T.disc) : "", "k-orange") +
+      kpi("Omzet", rp(T.omzet), T.disc ? "sudah dipotong promo " + rp(T.disc) : "", "k-omzet") +
       kpi("HPP", rp(T.hpp), T.omzet ? pct(T.hpp / T.omzet) + " dari omzet" : "") +
       kpi("Margin kotor", rp(T.margin), T.omzet ? pct(T.margin / T.omzet) : "") +
       kpi("Bagi hasil investor", rp(R.investor), S.bagi_hasil_pct + "% × omzet cup asli " + rp(R.byCat.cup.omzet)) +

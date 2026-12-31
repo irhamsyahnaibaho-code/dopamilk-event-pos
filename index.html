@@ -3,16 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1e4da1">
+  <meta name="theme-color" content="#0b34bd">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Event Dopa">
   <title>Automasi Pencatatan Dopa</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="img/icon-192.png">
   <link rel="apple-touch-icon" href="img/icon-192.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <script>if (self !== top) document.documentElement.classList.add("bingkai");</script>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -20,9 +18,9 @@
     <div class="topbar">
       <button id="btnBack" class="icon-btn hidden" aria-label="Kembali ke daftar event">&#8592;</button>
       <div class="tb-main">
-        <div id="tbTitle" class="tb-title wrap">Automasi Pencatatan Dopa</div>
+        <div id="tbTitle" class="tb-title wrap">Kasir</div>
         <div class="tb-sub">
-          <span id="tbSub">Event tenant · Mitra · Outlet</span>
+          <span id="tbSub">Event, mitra, dan outlet</span>
           <button id="syncPill" class="pill pill-local" type="button">Mode lokal</button>
         </div>
       </div>
@@ -32,8 +30,8 @@
       </div>
     </div>
     <div id="totals" class="totals hidden">
-      <div class="tot"><span>CUP TERJUAL</span><b id="totCups">0</b></div>
-      <div class="tot tot-rev"><span>TOTAL OMSET</span><b id="totRev">Rp 0</b><div id="paySum" class="pay-sum"></div></div>
+      <div class="tot"><span>Cup terjual</span><b id="totCups">0</b></div>
+      <div class="tot tot-rev"><span>Total omset</span><b id="totRev">Rp 0</b><div id="paySum" class="pay-sum"></div></div>
     </div>
   </header>
 
@@ -75,8 +73,8 @@
     <div class="col-list">
       <div class="list-head">
         <h3 class="section-title">Sesi sebelumnya</h3>
-        <a id="btnAll" class="btn btn-ghost btn-small hidden" href="../dopamilk-dashboard/dopa.html#kasir">Buka satu layar &rarr;</a>
-        <a id="btnAdmin" class="btn btn-ghost btn-small hidden" href="admin.html">Admin: stok &amp; keuangan &rarr;</a>
+        <a id="btnAll" class="btn btn-ghost btn-small hidden" href="../dopamilk-dashboard/dopa.html#kasir">Buka satu layar</a>
+        <a id="btnAdmin" class="btn btn-ghost btn-small hidden" href="admin.html">Admin: stok &amp; keuangan</a>
       </div>
       <div id="kindFilter" class="filter-chips" role="group" aria-label="Saring jenis sesi">
         <button type="button" class="fchip active" data-filter="all">Semua</button>

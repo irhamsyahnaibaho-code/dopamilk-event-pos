@@ -202,7 +202,7 @@
         '<label class="field"><span>Nama penerima</span><input id="mkName" type="text" maxlength="60" placeholder="mis. @kulinerjogja" value="' + U.esc(keepN) + '"></label>' +
         '<label class="field"><span>Keperluan (opsional)</span><input id="mkWhy" type="text" maxlength="100" placeholder="mis. review Reels" value="' + U.esc(keepW) + '"></label>' + qtyField("mkQty") +
         '<button type="button" class="btn btn-primary btn-big" data-pg="marketing">Lanjut pilih menu</button>' +
-        '<p class="muted">Biaya berupa uang, seperti iklan atau endorse, dicatat di Admin &gt; Program.</p>';
+        '<p class="muted">Biaya berupa uang, seperti iklan atau endorse, dicatat di Admin &gt; Privilege &amp; reward.</p>';
     } else renderMusyrif(box);
   }
 
@@ -409,7 +409,7 @@
   let buyAt = 0, buyN = 0;
   function renderAccount_admin() {
     el.btnAdmin.classList.toggle("hidden", !Cloud.canStock());
-    el.btnAdmin.innerHTML = Cloud.isAdmin() ? "Admin: stok &amp; keuangan &rarr;" : "Stok &amp; belanja &rarr;";
+    el.btnAdmin.innerHTML = Cloud.isAdmin() ? "Admin: stok &amp; keuangan" : "Stok &amp; belanja";
     // peringatan harian: berapa bahan yang harus dibeli (dihitung paling sering tiap 10 detik)
     if (!Cloud.canStock() || currentId) return;
     if (Date.now() - buyAt > 10000) { buyAt = Date.now(); try { buyN = window.DopaFin.stock().perluBeli.length; } catch (e) { buyN = 0; } }
@@ -455,9 +455,9 @@
     el.totals.classList.add("hidden");
     el.bottomBar.classList.add("hidden");
     el.btnBack.classList.add("hidden");
-    el.tbTitle.textContent = "Automasi Pencatatan Dopa";
+    el.tbTitle.textContent = "Kasir";
     el.tbTitle.classList.add("wrap");
-    el.tbSub.textContent = "Event tenant · Mitra · Outlet";
+    el.tbSub.textContent = "Event, mitra, dan outlet";
     closeModal(el.modalHistory);
     closeModal(el.modalRekap);
     if (!el.inpDate.value) el.inpDate.value = U.todayYMD();
@@ -630,7 +630,7 @@
     el.btnBack.classList.remove("hidden");
     el.tbTitle.textContent = ev.name;
     el.tbTitle.classList.remove("wrap");
-    el.tbSub.textContent = M.kindLabel(M.kindOf(ev)) + " · " + U.fmtDateShort(U.parseYMD(ev.event_date));
+    el.tbSub.textContent = M.kindLabel(M.kindOf(ev)) + ", " + U.fmtDateShort(U.parseYMD(ev.event_date));
     buildMenu(M.tierOf(ev));
     updateOrderView();
     requestWake();
